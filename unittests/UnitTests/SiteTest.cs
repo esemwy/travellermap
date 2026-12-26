@@ -233,6 +233,12 @@ namespace UnitTests {
     }
 
     [TestMethod]
+    public async Task SubsectorPosterFileName() {
+      using var response = await Get("/api/poster/spin/C");
+      Assert.AreEqual("Spinward_Marches_Subsector_C.png", response.Content.Headers.ContentDisposition?.FileName);
+    }
+
+    [TestMethod]
     [DataRow("application/pdf", "%PDF")]
     [DataRow("image/svg+xml", "<?xml")]
     public async Task VectorPosters(string type, string signature) {

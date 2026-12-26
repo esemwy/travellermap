@@ -175,7 +175,7 @@ namespace Maps.API {
 
             compositing_bounds = sector.SubsectorBounds(index);
 
-            title = $"{title} - Subsector {'A' + index}";
+            title = $"{title} - Subsector {(char)('A' + index)}";
           } else if (sector != null && HasOption("quadrant") && GetStringOption("quadrant")!.Length > 0) {
             string quadrant = GetStringOption("quadrant")!;
             int index;
