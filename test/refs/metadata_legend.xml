@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<Sector xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Tags="meta">
+<Sector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Tags="meta">
   <Name>Legend</Name>
   <Credits><![CDATA[]]></Credits>
   <X>32</X>
@@ -7,14 +7,14 @@
   <DataFile Milieu="M1105" />
   <Subsectors />
   <Allegiances>
-    <Allegiance Code="Xx">Unknown</Allegiance>
+    <Allegiance Code="Xx" ShortName="Unknown">Unknown</Allegiance>
     <Allegiance Code="Im">Third Imperium</Allegiance>
-    <Allegiance Code="Cs">Client state, Third Imperium</Allegiance>
-    <Allegiance Code="Na" Base="Na">Non-Aligned, Human-dominated</Allegiance>
-    <Allegiance Code="Zh" Base="Zh">Zhodani Consulate</Allegiance>
-    <Allegiance Code="Va" Base="Va">Non-Aligned, Vargr-dominated</Allegiance>
-    <Allegiance Code="So" Base="So">Solomani Confederation</Allegiance>
-    <Allegiance Code="Hv" Base="Hv">Hive Federation</Allegiance>
+    <Allegiance Code="Cs" ShortName="">Client state, Third Imperium</Allegiance>
+    <Allegiance Code="Na" Base="Na" ShortName="">Non-Aligned, Human-dominated</Allegiance>
+    <Allegiance Code="Zh" Base="Zh" ShortName="Consulate">Zhodani Consulate</Allegiance>
+    <Allegiance Code="Va" Base="Va" ShortName="">Non-Aligned, Vargr-dominated</Allegiance>
+    <Allegiance Code="So" Base="So" ShortName="Solomani">Solomani Confederation</Allegiance>
+    <Allegiance Code="Hv" Base="Hv" ShortName="Hive">Hive Federation</Allegiance>
     <Allegiance Code="As">Aslan Hierate</Allegiance>
     <Allegiance Code="Kk">The Two Thousand Worlds</Allegiance>
     <Allegiance Code="Dr">Droyne</Allegiance>

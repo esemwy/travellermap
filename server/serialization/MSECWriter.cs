@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 namespace Maps.Serialization {
   internal class MSECSerializer : SectorMetadataSerializer {
@@ -74,7 +75,7 @@ namespace Maps.Serialization {
 
         // Output grouped by allegiance
         //
-        list.Sort(CompareAllegiances);
+        list = list.Order(Comparer<IAllegiance>.Create(CompareAllegiances)).ToList();
         bool isFirst = true;
         string? code = null;
         Allegiance? alleg = null;
