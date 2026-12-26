@@ -46,69 +46,67 @@ namespace Maps.Graphics {
       _fillPaint.Shader = null;
     }
 
+    // Thinner lines would fade out instead of staying visible when zoomed out.
+    private const float MinPenPixels = 1;
+
     private void ApplyPen(AbstractPen pen) {
       _strokePaint.Color = ToSK(pen.Color);
-      _strokePaint.StrokeWidth = pen.Width;
+      SKMatrix m = _canvas.TotalMatrix;
+      float scale = MathF.Sqrt(MathF.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY));
+      float width = Math.Max(pen.Width, MinPenPixels / scale);
+      _strokePaint.StrokeWidth = width;
       _strokePaint.PathEffect = null;
 
       switch (pen.DashStyle) {
         case DashStyle.Dot:
           _strokePaint.PathEffect = SKPathEffect.CreateDash(
-              new[] { pen.Width, pen.Width }, 0);
+              new[] { width, width }, 0);
           break;
         case DashStyle.Dash:
           _strokePaint.PathEffect = SKPathEffect.CreateDash(
-              new[] { pen.Width * 2, pen.Width }, 0);
+              new[] { width * 2, width }, 0);
           break;
         case DashStyle.DashDot:
           _strokePaint.PathEffect = SKPathEffect.CreateDash(
-              new[] { pen.Width * 2, pen.Width, pen.Width, pen.Width }, 0);
+              new[] { width * 2, width, width, width }, 0);
           break;
         case DashStyle.DashDotDot:
           _strokePaint.PathEffect = SKPathEffect.CreateDash(
-              new[] { pen.Width * 2, pen.Width, pen.Width, pen.Width, pen.Width, pen.Width }, 0);
+              new[] { width * 2, width, width, width, width, width }, 0);
           break;
         case DashStyle.Custom when pen.CustomDashPattern != null:
           _strokePaint.PathEffect = SKPathEffect.CreateDash(
-              pen.CustomDashPattern.Select(f => f * pen.Width).ToArray(), 0);
+              pen.CustomDashPattern.Select(f => f * width).ToArray(), 0);
           break;
       }
     }
 
     private static SKPath ToSKPath(AbstractPath path) {
       var skPath = new SKPath { FillType = SKPathFillType.Winding };
-      int i = 0;
-      foreach (var pt in path.Points) {
-        byte type = i < path.Types.Length ? path.Types[i] : (byte)0;
-        // PathPointType: 0=Start, 1=Line, 3=Bezier
-        switch (type & 0x07) {
-          case 0: skPath.MoveTo(pt.X, pt.Y); break;
-          default: skPath.LineTo(pt.X, pt.Y); break;
+      PointF[] points = path.Points;
+      for (int i = 0; i < points.Length; ++i) {
+        PathPointType type = (PathPointType)path.Types[i];
+        switch (type & PathPointType.PathTypeMask) {
+          case PathPointType.Start:
+            skPath.MoveTo(points[i].X, points[i].Y);
+            break;
+          case PathPointType.Line:
+            skPath.LineTo(points[i].X, points[i].Y);
+            break;
+          case PathPointType.Bezier:
+            skPath.CubicTo(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, points[i + 2].X, points[i + 2].Y);
+            i += 2;
+            type = (PathPointType)path.Types[i];
+            break;
         }
-        i++;
+        if (type.HasFlag(PathPointType.CloseSubpath))
+          skPath.Close();
       }
-      if (i > 0 && (path.Types[^1] & 0x80) != 0)
-        skPath.Close();
       return skPath;
     }
 
-    private static SKFont CreateFont(AbstractFont font) {
-      var skStyle = SKFontStyle.Normal;
-      if (font.Bold && font.Italic) skStyle = SKFontStyle.BoldItalic;
-      else if (font.Bold) skStyle = SKFontStyle.Bold;
-      else if (font.Italic) skStyle = SKFontStyle.Italic;
-
-      SKTypeface? typeface = null;
-      foreach (var family in font.Families.Split(',').Select(f => f.Trim())) {
-        var tf = SKTypeface.FromFamilyName(family, skStyle);
-        if (tf != null && tf.FamilyName.Equals(family, StringComparison.OrdinalIgnoreCase)) {
-          typeface = tf;
-          break;
-        }
-      }
-      typeface ??= SKTypeface.FromFamilyName(font.Families.Split(',')[0].Trim(), skStyle)
-                ?? SKTypeface.Default;
-      return new SKFont(typeface, font.Size) {
+    private static SKFont CreateFont(AbstractFont font, string text) {
+      return new SKFont(Fonts.Typeface(font, text), font.Size) {
         Edging = SKFontEdging.Antialias,
         Hinting = SKFontHinting.Normal,
         LinearMetrics = true,  // don't snap glyph advances to pixel boundaries
@@ -180,61 +178,40 @@ namespace Maps.Graphics {
     public void DrawCurve(AbstractPen pen, PointF[] points, float tension = 0.5f) {
       if (points.Length < 2) return;
       ApplyPen(pen);
-      using var path = CatmullRomPath(points, tension, closed: false);
+      using var path = CardinalSpline(points, tension, closed: false);
       _canvas.DrawPath(path, _strokePaint);
     }
 
     public void DrawClosedCurve(AbstractPen pen, PointF[] points, float tension = 0.5f) {
       if (points.Length < 2) return;
       ApplyPen(pen);
-      using var path = CatmullRomPath(points, tension, closed: true);
+      using var path = CardinalSpline(points, tension, closed: true);
       _canvas.DrawPath(path, _strokePaint);
     }
 
     public void DrawClosedCurve(AbstractBrush brush, PointF[] points, float tension = 0.5f) {
       if (points.Length < 2) return;
       ApplyBrush(brush);
-      using var path = CatmullRomPath(points, tension, closed: true);
+      using var path = CardinalSpline(points, tension, closed: true);
       _canvas.DrawPath(path, _fillPaint);
     }
 
-    // Catmull-Rom spline approximation via cubic Bezier segments.
-    private static SKPath CatmullRomPath(PointF[] pts, float tension, bool closed) {
-      var path = new SKPath();
-      float alpha = tension;
+    // Cardinal spline as cubic Bezier segments, matching GDI+'s DrawCurve and DrawClosedCurve.
+    private static SKPath CardinalSpline(PointF[] points, float tension, bool closed) {
+      int n = points.Length;
+      PointF Point(int i) => closed ? points[(i + n) % n] : points[Math.Clamp(i, 0, n - 1)];
 
-      PointF[] augmented;
-      if (closed) {
-        augmented = new PointF[pts.Length + 3];
-        augmented[0] = pts[^1];
-        Array.Copy(pts, 0, augmented, 1, pts.Length);
-        augmented[^2] = pts[0];
-        augmented[^1] = pts[1];
-      } else {
-        augmented = new PointF[pts.Length + 2];
-        augmented[0] = new PointF(2 * pts[0].X - pts[1].X, 2 * pts[0].Y - pts[1].Y);
-        Array.Copy(pts, 0, augmented, 1, pts.Length);
-        int last = pts.Length - 1;
-        augmented[^1] = new PointF(2 * pts[last].X - pts[last - 1].X, 2 * pts[last].Y - pts[last - 1].Y);
+      var path = new SKPath { FillType = SKPathFillType.Winding };
+      path.MoveTo(points[0].X, points[0].Y);
+      for (int i = 0; i < (closed ? n : n - 1); ++i) {
+        PointF before = Point(i - 1), start = Point(i), end = Point(i + 1), after = Point(i + 2);
+        path.CubicTo(
+            start.X + (end.X - before.X) * tension / 3, start.Y + (end.Y - before.Y) * tension / 3,
+            end.X - (after.X - start.X) * tension / 3, end.Y - (after.Y - start.Y) * tension / 3,
+            end.X, end.Y);
       }
-
-      path.MoveTo(augmented[1].X, augmented[1].Y);
-
-      for (int i = 1; i < augmented.Length - 2; i++) {
-        var p0 = augmented[i - 1];
-        var p1 = augmented[i];
-        var p2 = augmented[i + 1];
-        var p3 = augmented[i + 2];
-
-        float cp1x = p1.X + alpha * (p2.X - p0.X) / 6f;
-        float cp1y = p1.Y + alpha * (p2.Y - p0.Y) / 6f;
-        float cp2x = p2.X - alpha * (p3.X - p1.X) / 6f;
-        float cp2y = p2.Y - alpha * (p3.Y - p1.Y) / 6f;
-
-        path.CubicTo(cp1x, cp1y, cp2x, cp2y, p2.X, p2.Y);
-      }
-
-      if (closed) path.Close();
+      if (closed)
+        path.Close();
       return path;
     }
 
@@ -289,32 +266,25 @@ namespace Maps.Graphics {
 
     // ── Images ───────────────────────────────────────────────────────────
 
-    public void DrawImage(AbstractImage image, float x, float y, float width, float height) {
-      var bmp = image.SKBitmap;
-      lock (bmp) {
-        var dest = new SKRect(x, y, x + width, y + height);
-        using var paint = new SKPaint { IsAntialias = true };
-        _canvas.DrawBitmap(bmp, dest, paint);
-      }
-    }
+    private static readonly SKSamplingOptions s_smooth = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+
+    public void DrawImage(AbstractImage image, float x, float y, float width, float height) =>
+        DrawImageAlpha(1, image, new RectangleF(x, y, width, height));
 
     public void DrawImageAlpha(float alpha, AbstractImage image, RectangleF targetRect) {
       if (alpha <= 0) return;
-      var bmp = image.SKBitmap;
-      lock (bmp) {
-        var dest = new SKRect(targetRect.Left, targetRect.Top, targetRect.Right, targetRect.Bottom);
-        using var paint = new SKPaint {
-          IsAntialias = true,
-          Color = new SKColor(255, 255, 255, (byte)(Math.Clamp(alpha, 0f, 1f) * 255))
-        };
-        _canvas.DrawBitmap(bmp, dest, paint);
-      }
+      var dest = new SKRect(targetRect.Left, targetRect.Top, targetRect.Right, targetRect.Bottom);
+      using var paint = new SKPaint {
+        IsAntialias = true,
+        Color = new SKColor(255, 255, 255, (byte)(Math.Clamp(alpha, 0f, 1f) * 255))
+      };
+      _canvas.DrawImage(image.SKImage, dest, s_smooth, paint);
     }
 
     // ── Text ─────────────────────────────────────────────────────────────
 
     public SizeF MeasureString(string text, AbstractFont font) {
-      using var skFont = CreateFont(font);
+      using var skFont = CreateFont(font, text);
       float width = skFont.MeasureText(text);
       skFont.GetFontMetrics(out var metrics);
       float height = metrics.Descent - metrics.Ascent;
@@ -330,13 +300,13 @@ namespace Maps.Graphics {
         _canvas.DrawPath(path, _fillPaint);
         return;
       }
-      using var skFont = CreateFont(font);
+      using var skFont = CreateFont(font, s);
       SKPoint origin = TextOrigin(skFont, s, x, y, alignment);
       _canvas.DrawText(s, origin.X, origin.Y, skFont, _fillPaint);
     }
 
     internal static SKPath TextPath(string s, AbstractFont font, float x, float y, StringAlignment alignment) {
-      using var skFont = CreateFont(font);
+      using var skFont = CreateFont(font, s);
       return skFont.GetTextPath(s, TextOrigin(skFont, s, x, y, alignment));
     }
 

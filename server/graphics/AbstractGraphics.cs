@@ -1,4 +1,4 @@
-// AbstractGraphics interface and shared types for the rendering pipeline.
+﻿// AbstractGraphics interface and shared types for the rendering pipeline.
 // System.Drawing value types (Color, PointF, RectangleF, SizeF) are pure structs
 // that work correctly on Linux/net8.0 via System.Drawing.Common.
 // GDI+ *objects* (Bitmap, Graphics, Font, Brush, Pen, GraphicsPath) are NOT used
@@ -130,7 +130,7 @@ namespace Maps.Graphics {
   internal class AbstractImage {
     private readonly string path;
     private string? dataUrl;
-    private SKBitmap? bitmap;
+    private SKImage? image;
 
     public string Url { get; }
 
@@ -145,14 +145,15 @@ namespace Maps.Graphics {
       }
     }
 
-    public SKBitmap SKBitmap {
+    public SKImage SKImage {
       get {
         lock (this) {
-          if (bitmap == null) {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            bitmap = SKBitmap.Decode(stream);
+          if (image == null) {
+            using var bitmap = SKBitmap.Decode(path);
+            bitmap.SetImmutable();
+            image = SKImage.FromBitmap(bitmap);
           }
-          return bitmap;
+          return image;
         }
       }
     }
@@ -203,13 +204,7 @@ namespace Maps.Graphics {
 
     // Font metrics via SkiaSharp — replaces GDI+ FontFamily.GetCellAscent/GetLineSpacing.
     private SKFontMetrics GetMetrics() {
-      var skStyle = (Bold && Italic) ? SKFontStyle.BoldItalic
-                  : Bold ? SKFontStyle.Bold
-                  : Italic ? SKFontStyle.Italic
-                                     : SKFontStyle.Normal;
-      var typeface = SKTypeface.FromFamilyName(Families.Split(',')[0].Trim(), skStyle)
-                   ?? SKTypeface.Default;
-      using var skFont = new SKFont(typeface, Size);
+      using var skFont = new SKFont(Fonts.Typeface(this), Size);
       skFont.GetFontMetrics(out var metrics);
       return metrics;
     }

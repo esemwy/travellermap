@@ -12,6 +12,7 @@ using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using SkiaSharp;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,88 +20,21 @@ using System.IO;
 using System.Linq;
 
 namespace Maps.Graphics {
-  // Font resolver for Linux: maps common Windows font names to available
-  // system TTF files. Set once at startup via GlobalFontSettings.FontResolver.
-  internal sealed class LinuxFontResolver : IFontResolver {
-    private static readonly string FontDir =
-        "/usr/share/fonts/truetype/liberation/";
+  /// <summary>Gives PDFsharp the same installed fonts that the bitmap renderer uses.</summary>
+  internal sealed class InstalledFontResolver : IFontResolver {
+    private static readonly ConcurrentDictionary<string, SKTypeface> s_faces = new();
 
-    private static readonly string FallbackDir =
-        "/usr/share/fonts/truetype/dejavu/";
-
-    // Map (faceName from ResolveTypeface) → file path
-    private static readonly Dictionary<string, string> s_fontMap = BuildFontMap();
-
-    private static Dictionary<string, string> BuildFontMap() {
-      var d = FontDir;
-      var f = FallbackDir;
-      return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-      {
-                // Sans-serif
-                { "LiberationSans",             d + "LiberationSans-Regular.ttf" },
-                { "LiberationSans-Bold",         d + "LiberationSans-Bold.ttf" },
-                { "LiberationSans-Italic",       d + "LiberationSans-Italic.ttf" },
-                { "LiberationSans-BoldItalic",   d + "LiberationSans-BoldItalic.ttf" },
-                // Serif
-                { "LiberationSerif",             d + "LiberationSerif-Regular.ttf" },
-                { "LiberationSerif-Bold",        d + "LiberationSerif-Bold.ttf" },
-                { "LiberationSerif-Italic",      d + "LiberationSerif-Italic.ttf" },
-                { "LiberationSerif-BoldItalic",  d + "LiberationSerif-BoldItalic.ttf" },
-                // Mono
-                { "LiberationMono",              d + "LiberationMono-Regular.ttf" },
-                // DejaVu fallbacks
-                { "DejaVuSans",                  f + "DejaVuSans.ttf" },
-                { "DejaVuSans-Bold",             f + "DejaVuSans-Bold.ttf" },
-                { "DejaVuSans-Oblique",          f + "DejaVuSans-Oblique.ttf" },
-                { "DejaVuSans-BoldOblique",      f + "DejaVuSans-BoldOblique.ttf" },
-            };
+    public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) {
+      string face = $"{familyName}|{bold}|{italic}";
+      s_faces.GetOrAdd(face, _ => SKTypeface.FromFamilyName(familyName, Fonts.Style(bold, italic)));
+      return new FontResolverInfo(face);
     }
 
-    // Map a Windows font family name + style to a face name in our map.
-    public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) {
-      string base_ = familyName.Split(',')[0].Trim();
-
-      // Classify as sans / serif / mono, then pick Liberation variant.
-      string category;
-      if (IsSerif(base_)) category = "Serif";
-      else if (IsMono(base_)) category = "Mono";
-      else category = "Sans";
-
-      string face = "Liberation" + category;
-      if (bold && italic && category != "Mono") face += "-BoldItalic";
-      else if (bold) face += "-Bold";
-      else if (italic && category != "Mono") face += "-Italic";
-
-      return s_fontMap.ContainsKey(face)
-          ? new FontResolverInfo(face)
-          : new FontResolverInfo("DejaVuSans");
-    }
-
-    public byte[]? GetFont(string faceName) {
-      if (s_fontMap.TryGetValue(faceName, out string? path) && File.Exists(path))
-        return File.ReadAllBytes(path);
-      // Fallback to DejaVu Sans
-      string fallback = FallbackDir + "DejaVuSans.ttf";
-      return File.Exists(fallback) ? File.ReadAllBytes(fallback) : null;
-    }
-
-    private static bool IsSerif(string name) =>
-        name.Contains("Serif", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Times", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Georgia", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Antiqua", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Roman", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsMono(string name) =>
-        name.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Courier", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Consolas", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Fixed", StringComparison.OrdinalIgnoreCase);
-
-    // Ensure the font resolver is registered before any XFont is created.
-    public static void EnsureRegistered() {
-      if (GlobalFontSettings.FontResolver == null)
-        GlobalFontSettings.FontResolver = new LinuxFontResolver();
+    public byte[] GetFont(string faceName) {
+      using var stream = s_faces[faceName].OpenStream();
+      byte[] data = new byte[stream.Length];
+      stream.Read(data, data.Length);
+      return data;
     }
   }
 
@@ -110,7 +44,7 @@ namespace Maps.Graphics {
     private XPen _pen = new XPen(XColor.FromArgb(0, 0, 0));
 
     public PdfSharpGraphics(XGraphics g) {
-      LinuxFontResolver.EnsureRegistered();
+      GlobalFontSettings.FontResolver ??= new InstalledFontResolver();
       _g = g;
     }
 
@@ -147,11 +81,11 @@ namespace Maps.Graphics {
 
     private readonly Dictionary<string, XFont> _fontCache = new();
 
-    private XFont GetXFont(AbstractFont font) {
-      string key = $"{font.Families}|{font.Size}|{font.Style}";
+    private XFont GetXFont(AbstractFont font, string text) {
+      string family = Fonts.Typeface(font, text).FamilyName;
+      string key = $"{family}|{font.Size}|{font.Style}";
       if (_fontCache.TryGetValue(key, out var cached)) return cached;
 
-      string family = font.Families.Split(',')[0].Trim();
       XFontStyleEx xstyle = (font.Bold && font.Italic) ? XFontStyleEx.BoldItalic
                           : font.Bold ? XFontStyleEx.Bold
                           : font.Italic ? XFontStyleEx.Italic
@@ -197,7 +131,7 @@ namespace Maps.Graphics {
     // Converts AbstractPath (GDI+ PathPointType byte flags) to XGraphicsPath.
     // PathPointType: 0=Start, 1=Line, 3=Bezier, 0x80=CloseSubpath
     private static XGraphicsPath ToXPath(AbstractPath path) {
-      var xp = new XGraphicsPath();
+      var xp = new XGraphicsPath { FillMode = XFillMode.Winding };
       var pts = path.Points;
       var types = path.Types;
 
@@ -209,7 +143,6 @@ namespace Maps.Graphics {
             break;
           case 1: // LineTo
             if (i > 0) {
-              int prev = FindLastMove(types, i);
               xp.AddLine(pts[i - 1].X, pts[i - 1].Y, pts[i].X, pts[i].Y);
             }
             break;
@@ -228,12 +161,6 @@ namespace Maps.Graphics {
           xp.CloseFigure();
       }
       return xp;
-    }
-
-    private static int FindLastMove(byte[] types, int before) {
-      for (int i = before - 1; i >= 0; i--)
-        if ((types[i] & 0x07) == 0) return i;
-      return 0;
     }
 
     // ── AbstractMatrix → XMatrix ──────────────────────────────────────────
@@ -274,7 +201,7 @@ namespace Maps.Graphics {
     public void DrawPath(AbstractBrush brush, AbstractPath path) { ApplyBrush(brush); var xp = ToXPath(path); _g.DrawPath(_brush, xp); }
     public void DrawCurve(AbstractPen pen, PointF[] points, float tension = 0.5f) { ApplyPen(pen); _g.DrawCurve(_pen, points.Select(p => new XPoint(p.X, p.Y)).ToArray(), tension); }
     public void DrawClosedCurve(AbstractPen pen, PointF[] points, float tension = 0.5f) { ApplyPen(pen); _g.DrawClosedCurve(_pen, points.Select(p => new XPoint(p.X, p.Y)).ToArray(), tension); }
-    public void DrawClosedCurve(AbstractBrush brush, PointF[] points, float tension = 0.5f) { ApplyBrush(brush); _g.DrawClosedCurve(_brush, points.Select(p => new XPoint(p.X, p.Y)).ToArray(), XFillMode.Alternate, tension); }
+    public void DrawClosedCurve(AbstractBrush brush, PointF[] points, float tension = 0.5f) { ApplyBrush(brush); _g.DrawClosedCurve(_brush, points.Select(p => new XPoint(p.X, p.Y)).ToArray(), XFillMode.Winding, tension); }
     public void DrawRectangle(AbstractPen pen, float x, float y, float width, float height) { ApplyPen(pen); _g.DrawRectangle(_pen, x, y, width, height); }
     public void DrawRectangle(AbstractPen pen, RectangleF rect) { ApplyPen(pen); _g.DrawRectangle(_pen, rect.X, rect.Y, rect.Width, rect.Height); }
     public void DrawRectangle(AbstractBrush brush, float x, float y, float width, float height) { ApplyBrush(brush); _g.DrawRectangle(_brush, x, y, width, height); }
@@ -287,7 +214,7 @@ namespace Maps.Graphics {
     // ── Image rendering ───────────────────────────────────────────────────
 
     public void DrawImage(AbstractImage image, float x, float y, float width, float height) {
-      using var xImage = LoadXImage(image.SKBitmap);
+      using var xImage = LoadXImage(image.SKImage);
       _g.DrawImage(xImage, x, y, width, height);
     }
 
@@ -300,22 +227,22 @@ namespace Maps.Graphics {
         return;
       }
       // Composite alpha using SkiaSharp, then load as XImage
-      using var xImage = LoadXImageWithAlpha(image.SKBitmap, alpha);
+      using var xImage = LoadXImageWithAlpha(image.SKImage, alpha);
       _g.DrawImage(xImage, targetRect.X, targetRect.Y, targetRect.Width, targetRect.Height);
     }
 
-    private static XImage LoadXImage(SKBitmap bitmap) {
-      using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+    private static XImage LoadXImage(SKImage image) {
+      using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
       using var ms = new MemoryStream(encoded.ToArray());
       return XImage.FromStream(ms);
     }
 
-    private static XImage LoadXImageWithAlpha(SKBitmap src, float alpha) {
+    private static XImage LoadXImageWithAlpha(SKImage src, float alpha) {
       using var dst = new SKBitmap(src.Width, src.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
       using var canvas = new SKCanvas(dst);
       byte a = (byte)(alpha * 255);
       using var paint = new SKPaint { Color = new SKColor(255, 255, 255, a) };
-      canvas.DrawBitmap(src, 0, 0, paint);
+      canvas.DrawImage(src, 0, 0, paint);
       using var encoded = dst.Encode(SKEncodedImageFormat.Png, 100);
       using var ms = new MemoryStream(encoded.ToArray());
       return XImage.FromStream(ms);
@@ -324,7 +251,7 @@ namespace Maps.Graphics {
     // ── Text ─────────────────────────────────────────────────────────────
 
     public SizeF MeasureString(string text, AbstractFont font) {
-      var xfont = GetXFont(font);
+      var xfont = GetXFont(font, text);
       var size = _g.MeasureString(text, xfont);
       return new SizeF((float)size.Width, (float)size.Height);
     }
@@ -340,7 +267,7 @@ namespace Maps.Graphics {
         _g.DrawPath(_brush, outline);
         return;
       }
-      var xfont = GetXFont(font);
+      var xfont = GetXFont(font, s);
       _g.DrawString(s, xfont, _brush, x, y, ToXStringFormat(alignment));
     }
 
