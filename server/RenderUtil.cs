@@ -114,7 +114,7 @@ namespace Maps.Rendering
         // String is positioned relative to x,y according to TextFormat.
         // TextFormat also controls text alignment (left, center, right).
         // Handles embedded newlines.
-        public static void DrawString(AbstractGraphics g, string text, AbstractFont font, AbstractBrush brush, float x, float y, TextFormat format = TextFormat.Center)
+        public static void DrawString(AbstractGraphics g, string text, AbstractFont font, AbstractBrush brush, float x, float y, TextFormat format = TextFormat.Center, AbstractPen? pen = null)
         {
             if (string.IsNullOrWhiteSpace(text))
                 return;
@@ -161,14 +161,15 @@ namespace Maps.Rendering
 
             lines.ForEachZip(sizes, (line, sz) =>
             {
-                g.DrawString(line, font, brush, x + widthFactor * sz.Width + sz.Width / 2, y, Graphics.StringAlignment.Centered);
+                g.DrawString(line, font, brush, x + widthFactor * sz.Width + sz.Width / 2, y, Graphics.StringAlignment.Centered, pen);
+
                 y += lineSpacing;
             });
         }
 
         // Used for Sector/Subsector names and labels (borders and explicit).
         // Always centered on given coordinates.
-        public static void DrawLabel(AbstractGraphics g, string text, PointF center, AbstractFont font, AbstractBrush brush, LabelStyle labelStyle)
+        public static void DrawLabel(AbstractGraphics g, string text, PointF center, AbstractFont font, AbstractBrush brush, LabelStyle labelStyle, AbstractPen? pen = null)
         {
             using (g.Save())
             {
@@ -187,7 +188,7 @@ namespace Maps.Rendering
                 if (labelStyle.Rotation != 0 && g.Graphics != null)
                     g.Graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
 
-                DrawString(g, text, font, brush, 0, 0);
+                DrawString(g, text, font, brush, 0, 0, TextFormat.Center, pen);
             }
         }
     }
@@ -584,10 +585,10 @@ namespace Maps.Rendering
             RenderUtil.HexEdges(borderPathType, out float[] edgex, out float[] edgey);
 
             IEnumerable<Hex> hexes =
-                Util.Sequence(1, Astrometrics.SectorWidth).Select(x => new Hex((byte)x, 1))
-                .Concat(Util.Sequence(2, Astrometrics.SectorHeight).Select(y => new Hex(Astrometrics.SectorWidth, (byte)y)))
-                .Concat(Util.Sequence(Astrometrics.SectorWidth - 1, 1).Select(x => new Hex((byte)x, Astrometrics.SectorHeight)))
-                .Concat(Util.Sequence(Astrometrics.SectorHeight - 1, 1).Select(y => new Hex(1, (byte)y)));
+                Util.Sequence(1, (byte)bounds.Width).Select(x => new Hex((byte)x, 1))
+                .Concat(Util.Sequence(2, (byte)bounds.Height).Select(y => new Hex((byte)bounds.Width, (byte)y)))
+                .Concat(Util.Sequence((byte)bounds.Width - 1, 1).Select(x => new Hex((byte)x, (byte)bounds.Height)))
+                .Concat(Util.Sequence((byte)bounds.Height - 1, 1).Select(y => new Hex(1, (byte)y)));
 
             IEnumerable<Point> points = (from hex in hexes select new Point(hex.X + bounds.X, hex.Y + bounds.Y)).ToList();
             PathUtil.ComputeBorderPath(points, edgex, edgey, out clipPathPoints, out clipPathPointTypes);

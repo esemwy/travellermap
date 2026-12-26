@@ -78,7 +78,8 @@ namespace Maps.Rendering
         Rectangle,
         Shadow,
         Outline,
-        Filled
+        Filled,
+        ThinFilled,
     }
 
     public enum LayerId
@@ -256,8 +257,35 @@ namespace Maps.Rendering
         {
             float onePixel = 1f / (float)scale;
 
-            grayscale = false;
-            lightBackground = false;
+
+            // "Early" settings
+            // TODO: Rework all of this
+            switch (style)
+            {
+                case Style.Poster:
+                case Style.Candy:
+                case Style.Terminal:
+                    {
+                        monochrome = false;
+                        lightBackground = false;
+                        break;
+                    }
+                case Style.Atlas:
+                case Style.FASA:
+                    {
+                        monochrome = true;
+                        lightBackground = true;
+                        break;
+                    }
+                case Style.Print:
+                case Style.Draft:
+                case Style.Mongoose:
+                    {
+                        monochrome = false;
+                        lightBackground = true;
+                        break;
+                    }
+            }
 
             subsectorGrid.visible = ((scale >= SubsectorsMinScale) && options.HasFlag(MapOptions.SubsectorGrid));
             sectorGrid.visible = ((scale >= SectorGridMinScale) && options.HasFlag(MapOptions.SectorGrid));
@@ -273,6 +301,10 @@ namespace Maps.Rendering
             t5AllegianceCodes = scale >= T5AllegianceCodeMinScale;
 
             riftOpacity = ScaleInterpolate(0f, 0.85f, scale, 1 / 4f, 4f);
+            if (lightBackground)
+            {
+                riftOpacity = Math.Min(riftOpacity, 0.30f);
+            }
 
             deepBackgroundOpacity = ScaleInterpolate(1f, 0f, scale, 1 / 8f, 2f);
 
@@ -305,6 +337,7 @@ namespace Maps.Rendering
             showGasGiantRing = (scale >= WorldUwpMinScale);
 
             worlds.textBackgroundStyle = TextBackgroundStyle.Rectangle;
+            starport.textBackgroundStyle = worlds.textBackgroundStyle;
 
             hexCoordinateStyle = HexCoordinateStyle.Sector;
             numberAllHexes = false;
@@ -402,10 +435,19 @@ namespace Maps.Rendering
 
             backgroundColor = Color.Black;
 
+            if (lightBackground)
+            {
+                colorMacroBorders = !monochrome;
+
+                macroBorders.pen.color = Color.DimGray;
+                macroBorders.fillColor = Color.FromArgb(0x40, Color.DimGray);
+            }
+
             microBorders.textColor = TravellerColors.Amber;
             worldWater.fillColor = Color.DeepSkyBlue;
             worldNoWater.fillColor = Color.White;
             worldNoWater.pen.color = Color.Empty;
+            worldBelt.fillColor = Color.White;
 
             Color gridColor = Color.FromArgb(ScaleInterpolate(0, 255, scale, SectorGridMinScale, SectorGridFullScale), Color.Gray);
             parsecGrid.pen = new PenInfo(gridColor, onePixel);
@@ -549,9 +591,6 @@ namespace Maps.Rendering
                     }
                 case Style.Atlas:
                     {
-                        grayscale = true;
-                        lightBackground = true;
-
                         capitals.fillColor = Color.DarkGray;
                         capitals.textColor = Color.Black;
                         amberZone.pen.color = Color.LightGray;
@@ -570,11 +609,10 @@ namespace Maps.Rendering
                         microBorders.textColor = Color.Gray;
                         worldWater.fillColor = Color.Black;
                         worldNoWater.fillColor = Color.Empty;
+                        worldBelt.fillColor = Color.Black;
 
                         worldNoWater.fillColor = Color.White;
                         worldNoWater.pen = new PenInfo(Color.Black, onePixel);
-
-                        riftOpacity = Math.Min(riftOpacity, 0.70f);
 
                         showWorldDetailColors = false;
 
@@ -599,9 +637,6 @@ namespace Maps.Rendering
 
                         foregroundColor = inkColor;
                         backgroundColor = Color.White;
-
-                        grayscale = true; // TODO: Tweak to be "monochrome"
-                        lightBackground = true;
 
                         capitals.fillColor = inkColor;
                         capitals.textColor = inkColor;
@@ -636,6 +671,7 @@ namespace Maps.Rendering
                         worldNoWater.fillColor = inkColor;
                         worldWater.pen.color = Color.Empty;
                         worldNoWater.pen.color = Color.Empty;
+                        worldBelt.fillColor = inkColor;
 
                         showWorldDetailColors = false;
 
@@ -665,8 +701,6 @@ namespace Maps.Rendering
                     }
                 case Style.Print:
                     {
-                        lightBackground = true;
-
                         foregroundColor = Color.Black;
                         backgroundColor = Color.White;
                         lightColor = Color.DarkGray;
@@ -679,8 +713,7 @@ namespace Maps.Rendering
                         amberZone.pen.color = TravellerColors.Amber;
                         worldNoWater.fillColor = Color.White;
                         worldNoWater.pen = new PenInfo(Color.Black, onePixel);
-
-                        riftOpacity = Math.Min(riftOpacity, 0.70f);
+                        worldBelt.fillColor = Color.Black;
 
                         populationOverlay.fillColor = Color.FromArgb(0x40, populationOverlay.fillColor);
                         populationOverlay.pen.color = Color.Gray;
@@ -698,7 +731,6 @@ namespace Maps.Rendering
                         int inkOpacity = 0xB0;
 
                         showGalaxyBackground = false;
-                        lightBackground = true;
 
                         deepBackgroundOpacity = 0f;
 
@@ -747,7 +779,7 @@ namespace Maps.Rendering
 
                         // TODO: Decide on this. It's nice to not overwrite the parsec grid, but
                         // it looks very cluttered, especially amber/red zones.
-                        worlds.textBackgroundStyle = TextBackgroundStyle.None;
+                        worlds.textBackgroundStyle = starport.textBackgroundStyle = TextBackgroundStyle.None;
 
                         worldDetails &= ~WorldDetails.Allegiance;
 
@@ -762,6 +794,7 @@ namespace Maps.Rendering
                         worldNoWater.fillColor = foregroundColor;
                         worldWater.fillColor = Color.Empty;
                         worldWater.pen = new PenInfo(foregroundColor, onePixel * 2);
+                        worldBelt.fillColor = foregroundColor;
 
                         amberZone.pen.color = foregroundColor;
                         amberZone.pen.width = onePixel;
@@ -771,8 +804,6 @@ namespace Maps.Rendering
 
                         parsecGrid.pen.color = lightColor;
                         microBorders.textColor = Color.FromArgb(inkOpacity, Color.Brown);
-
-                        riftOpacity = Math.Min(riftOpacity, 0.30f);
 
                         numberAllHexes = true;
 
@@ -812,7 +843,7 @@ namespace Maps.Rendering
                         sectorGrid.pen.dashStyle = DashStyle.Custom;
                         sectorGrid.pen.dashPattern = new float[] { 10.0f, 8.0f };
 
-                        worlds.textBackgroundStyle = TextBackgroundStyle.Shadow;
+                        worlds.textBackgroundStyle = starport.textBackgroundStyle = TextBackgroundStyle.Shadow;
 
                         worldDetails = worldDetails
                             & ~WorldDetails.Starport & ~WorldDetails.Allegiance & ~WorldDetails.Bases & ~WorldDetails.Hex;
@@ -861,7 +892,6 @@ namespace Maps.Rendering
                     {
                         fadeSectorSubsectorNames = false;
                         showGalaxyBackground = false;
-                        lightBackground = false;
 
                         backgroundColor = Color.Black;
                         foregroundColor = Color.Cyan;
@@ -915,7 +945,7 @@ namespace Maps.Rendering
 
                         worlds.textStyle.Uppercase = true;
 
-                        worlds.textBackgroundStyle = TextBackgroundStyle.None;
+                        worlds.textBackgroundStyle = starport.textBackgroundStyle = TextBackgroundStyle.None;
 
                         subsectorNames.fontInfo.families = FONT_NAME;
                         sectorName.fontInfo.families = FONT_NAME;
@@ -928,6 +958,7 @@ namespace Maps.Rendering
                         worldNoWater.fillColor = foregroundColor;
                         worldWater.fillColor = Color.Empty;
                         worldWater.pen = new PenInfo(foregroundColor, onePixel * 2);
+                        worldBelt.fillColor = foregroundColor;
 
                         amberZone.pen.color = foregroundColor;
                         amberZone.pen.width = onePixel;
@@ -938,8 +969,6 @@ namespace Maps.Rendering
                         parsecGrid.pen.color = Color.Plum;
                         microBorders.textColor = Color.Cyan;
 
-                        riftOpacity = Math.Min(riftOpacity, 0.30f);
-
                         numberAllHexes = true;
 
                         if (scale >= 64)
@@ -949,16 +978,27 @@ namespace Maps.Rendering
                     }
                 case Style.Mongoose:
                     {
-                        showGalaxyBackground = false;
-                        lightBackground = true;
-                        showGasGiantRing = true;
-                        showTL = true;
-                        ignoreBaseBias = true;
-                        shadeMicroBorders = true;
+                        bool useBookStyle = (scale > 64);
 
-                        // Re-order these elements
-                        layers.MoveAfter(LayerId.Worlds_Background, LayerId.Micro_BordersStroke);
-                        layers.MoveAfter(LayerId.Worlds_Foreground, LayerId.Micro_Routes);
+                        showGalaxyBackground = false;
+                        showGasGiantRing = true;
+                        showTL = useBookStyle;
+                        ignoreBaseBias = true;
+                        shadeMicroBorders = !useBookStyle;
+                        colorizeMicroBorderLabels = true;
+
+                        if (useBookStyle)
+                        {
+                            // Re-order these elements
+                            layers.MoveAfter(LayerId.Worlds_Background, LayerId.Micro_BordersStroke);
+                            layers.MoveAfter(LayerId.Worlds_Foreground, LayerId.Micro_Routes);
+                            routeEndAdjust = 0.4f;
+                        }
+                        else
+                        {
+                            microRoutes.pen.color = Color.FromArgb(96, Color.Gray);
+                            routeEndAdjust = 0;
+                        }
 
                         imageBorderWidth = 0.1f;
                         deepBackgroundOpacity = 0f;
@@ -971,23 +1011,37 @@ namespace Maps.Rendering
                         darkColor = Color.Black;
                         dimColor = Color.Gray;
 
-                        sectorGrid.pen.color = subsectorGrid.pen.color = parsecGrid.pen.color = foregroundColor;
-
                         microBorders.textColor = Color.DarkSlateGray;
 
+                        if (useBookStyle)
+                        {
+                            parsecGrid.pen.color = foregroundColor;
+                        }
+
                         const string FONT_NAME = "Calibri,Arial";
-                        worlds.fontInfo.families = FONT_NAME;
-                        worlds.smallFontInfo.families = FONT_NAME;
+
+                        // Something to approximate "Trade Gothic"
+                        const string POSTER_NAME_FONT = "Franklin Gothic Medium";
+
+                        worlds.fontInfo.families = useBookStyle ? FONT_NAME : POSTER_NAME_FONT;
+                        worlds.smallFontInfo.families = useBookStyle ? FONT_NAME : POSTER_NAME_FONT;
+                        worlds.fontInfo.size *= useBookStyle ? 1.2f : 1f;
                         starport.fontInfo.families = FONT_NAME;
                         starport.fontInfo.style = FontStyle.Regular;
-                        worlds.largeFontInfo.families = FONT_NAME;
+                        worlds.largeFontInfo.families = worlds.fontInfo.families;
+                        worlds.largeFontInfo.size = worlds.fontInfo.size;
 
                         worlds.fontInfo.style = FontStyle.Regular;
-                        worlds.largeFontInfo.style = FontStyle.Bold;
+                        worlds.largeFontInfo.style = useBookStyle ? FontStyle.Bold : FontStyle.Regular;
 
                         hexNumber.fontInfo = worlds.fontInfo;
-                        hexNumber.position.Y = -0.49f;
-                        starport.fontInfo.style = FontStyle.Italic;
+                        hexNumber.fontInfo.style = FontStyle.Regular;
+                        hexNumber.fontInfo.families = useBookStyle ? "Segoe UI" : "Lucida Console";
+                        hexNumber.fontInfo.size *= 0.75f;
+                        hexNumber.position.Y = -0.475f;
+                        hexNumber.textColor = Color.FromArgb(useBookStyle ? 255 : 192, foregroundColor);
+                        starport.fontInfo.style = useBookStyle ? FontStyle.Italic : FontStyle.Regular;
+                        starport.textBackgroundStyle = TextBackgroundStyle.None;
 
                         macroNames.fontInfo.families = FONT_NAME;
                         macroNames.mediumFontInfo.families = FONT_NAME;
@@ -997,20 +1051,23 @@ namespace Maps.Rendering
                         megaNames.smallFontInfo.families = FONT_NAME;
                         microBorders.smallFontInfo.families = FONT_NAME;
                         microBorders.largeFontInfo.families = FONT_NAME;
-                        microBorders.fontInfo.families = FONT_NAME;
+                        microBorders.fontInfo.families = "Impact";
+                        microBorders.fontInfo.size *= 1.5f;
+                        microBorders.fontInfo.style = FontStyle.Regular;
                         macroBorders.fontInfo.families = FONT_NAME;
                         macroRoutes.fontInfo.families = FONT_NAME;
-                        capitals.fontInfo.families = FONT_NAME;
+
+                        capitals.fontInfo.families = worlds.fontInfo.families;
                         macroBorders.smallFontInfo.families = FONT_NAME;
 
-                        microBorders.textStyle.Uppercase = true;
+                        microBorders.textStyle.Uppercase = false;
 
                         sectorName.textStyle.Uppercase = true;
                         subsectorNames.textStyle.Uppercase = true;
 
                         subsectorNames.visible = false;
 
-                        worlds.textStyle.Uppercase = true;
+                        worlds.textStyle.Uppercase = useBookStyle;
 
                         worldDetails &= ~WorldDetails.Allegiance;
 
@@ -1018,41 +1075,74 @@ namespace Maps.Rendering
                         sectorName.fontInfo.families = FONT_NAME;
 
                         microBorders.pen.width = 0.11f;
-                        microBorders.pen.dashStyle = DashStyle.Dot;
+                        microBorders.pen.dashStyle = useBookStyle ? DashStyle.Dot : DashStyle.Solid;
 
-                        worldWater.fillColor = Color.MediumBlue;
-                        worldNoWater.fillColor = Color.DarkKhaki;
-                        worldWater.pen = worldNoWater.pen = new PenInfo(Color.DarkGray, onePixel * 2);
+                        worldWater.fillColor = Color.FromArgb(88, 149, 182);
+                        worldNoWater.fillColor = worldBelt.fillColor = Color.FromArgb(150, 113, 72);
+                        worldWater.pen = worldNoWater.pen = new PenInfo(Color.DarkGray, onePixel);
 
-                        showZonesAsPerimeters = true;
-                        greenZone.visible = true;
-                        greenZone.pen.width = amberZone.pen.width = redZone.pen.width = 0.05f;
+                        showZonesAsPerimeters = useBookStyle;
+                        zoneRadius = 0.35f;
+                        greenZone.visible = useBookStyle;
+                        if (useBookStyle)
+                        {
+                            greenZone.pen.width = amberZone.pen.width = redZone.pen.width = 0.07f;
+                        }
 
-                        greenZone.pen.color = Color.FromArgb(0x80, 0xc6, 0x76);
-                        amberZone.pen.color = Color.FromArgb(0xfb, 0xb0, 0x40);
-                        redZone.pen.color = Color.FromArgb(0xff, 0x00, 0x00);
+                        greenZone.pen.color = Color.FromArgb(136, 188, 121);
+                        amberZone.pen.color = Color.FromArgb(230, 172, 91);
+                        redZone.pen.color = Color.FromArgb(199, 56, 52);
 
                         microBorders.textColor = Color.DarkSlateGray;
 
-                        riftOpacity = Math.Min(riftOpacity, 0.30f);
+                        if (useBookStyle)
+                        {
+                            discRadius = 0.11f;
+                            GasGiantPosition = new PointF(0, -0.23f);
+                            BaseTopPosition = new PointF(-0.22f, -0.21f);
+                            BaseMiddlePosition = new PointF(-0.32f, 0.17f);
+                            BaseBottomPosition = new PointF(0.22f, -0.21f);
+                            starport.position = new PointF(0.175f, 0.17f);
+                            DiscPosition = new PointF(-discRadius, 0.16f);
+                            useBasicWorldImages = true;
+                            worlds.textStyle.Translation = new PointF(0, -0.04f);
+                        }
+                        else
+                        {
+                            const float x = 0.25f;
+                            const float y = 0.225f;
+                            starport.position = new PointF(0, -y);
+                            GasGiantPosition = new PointF(x, -y);
+                            BaseTopPosition = new PointF(-x, -y);
+                            BaseMiddlePosition = new PointF(-x - 0.15f, 0f);
+                            BaseBottomPosition = new PointF(-x + 0.05f, 0f);
+                        }
 
-                        discRadius = 0.11f;
-                        GasGiantPosition = new PointF(0, -0.23f);
-                        BaseTopPosition = new PointF(-0.22f, -0.21f);
-                        BaseMiddlePosition = new PointF(-0.32f, 0.17f);
-                        BaseBottomPosition = new PointF(0.22f, -0.21f);
-                        starport.position = new PointF(0.175f, 0.17f);
-                        uwp.position = new PointF(0, 0.40f);
-                        DiscPosition = new PointF(-discRadius, 0.16f);
-                        worlds.textStyle.Translation = new PointF(0, -0.04f);
+                        worlds.textBackgroundStyle = TextBackgroundStyle.Outline;
 
-                        worlds.textBackgroundStyle = TextBackgroundStyle.None;
+                        if (useBookStyle)
+                        {
+                            uwp.position = new PointF(0, 0.375f);
+                            uwp.fontInfo = new FontInfo("Franklin Gothic Medium", worlds.fontInfo.size * 0.75f);
+                            uwp.fillColor = Color.Black;
+                            uwp.textColor = Color.White;
+                            uwp.textBackgroundStyle = TextBackgroundStyle.ThinFilled;
+                        }
+                        else
+                        {
+                            if (scale >= 64)
+                            {
+                                worldDetails |= WorldDetails.Uwp;
+                            }
 
-                        uwp.fontInfo = hexNumber.fontInfo;
-                        uwp.fillColor = Color.Black;
-                        uwp.textColor = Color.White;
-                        uwp.textBackgroundStyle = TextBackgroundStyle.Filled;
+                            uwp.position = new PointF(0, 0.20f);
+                            uwp.fontInfo = new FontInfo("Arial", worlds.fontInfo.size * 0.7f);
+                            uwp.fillColor = Color.Transparent;
+                            uwp.textColor = Color.FromArgb(192, foregroundColor);
+                            uwp.textBackgroundStyle = TextBackgroundStyle.None;
 
+                            glyphFont.size *= 0.8f;
+                        }
                         break;
                     }
             }
@@ -1147,12 +1237,13 @@ namespace Maps.Rendering
         public bool showNebulaBackground;
         public bool showGalaxyBackground;
         public bool useWorldImages;
+        public bool useBasicWorldImages; // TODO: Make these an enum or something.
         public bool dimUnofficialSectors;
         public bool colorCodeSectorStatus;
 
         public float deepBackgroundOpacity;
 
-        public bool grayscale;
+        public bool monochrome;
         public bool lightBackground;
 
         public bool showRiftOverlay;
@@ -1204,6 +1295,7 @@ namespace Maps.Rendering
         public bool showTL;
         public bool ignoreBaseBias;
         public bool showZonesAsPerimeters;
+        public float zoneRadius = 0.4f;
 
         // Hex Coordinates
         public StyleElement hexNumber;
@@ -1225,9 +1317,11 @@ namespace Maps.Rendering
         public StyleElement parsecGrid;
         public StyleElement worldWater;
         public StyleElement worldNoWater;
+        public StyleElement worldBelt;
         public StyleElement macroRoutes;
         public StyleElement microRoutes;
         public StyleElement macroBorders;
+        public bool colorMacroBorders;
         public StyleElement megaNames;
         public StyleElement macroNames;
         public StyleElement pseudoRandomStars;
@@ -1238,6 +1332,7 @@ namespace Maps.Rendering
         public bool fillMicroBorders;
         public bool shadeMicroBorders;
         public bool showMicroNames;
+        public bool colorizeMicroBorderLabels;
         public MicroBorderStyle microBorderStyle;
         public HexStyle hexStyle;
         public LineStyle? overrideLineStyle;

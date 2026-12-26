@@ -521,7 +521,18 @@ namespace Maps.Graphics
             return new SizeF(width, height);
         }
 
-        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment)
+        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment, AbstractPen? pen)
+        {
+            Element e = DrawStringCommon(s, font, x, ref y, alignment);
+            e.Apply(brush);
+            if (pen != null)
+            {
+                e.Apply(pen);
+                e.attributes.Add("paint-order", "stroke");
+            }
+        }
+
+        private Element DrawStringCommon(string s, AbstractFont font, float x, ref float y, StringAlignment alignment)
         {
             var e = Append(new Element(ElementNames.TEXT));
             e.content = s;
@@ -550,7 +561,7 @@ namespace Maps.Graphics
 
             e.Set("x", x);
             e.Set("y", y);
-            e.Apply(brush);
+            return e;
         }
         #endregion
 

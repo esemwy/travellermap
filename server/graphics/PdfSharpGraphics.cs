@@ -176,6 +176,40 @@ namespace Maps.Graphics
 
         // ── Path helpers ──────────────────────────────────────────────────────
 
+        private static XGraphicsPath ToXPath(SKPath path)
+        {
+            var result = new XGraphicsPath { FillMode = XFillMode.Winding };
+            var p = new SKPoint[4];
+            using var iterator = path.CreateRawIterator();
+            for (SKPathVerb verb; (verb = iterator.Next(p)) != SKPathVerb.Done;)
+            {
+                switch (verb)
+                {
+                    case SKPathVerb.Move:
+                        result.StartFigure();
+                        break;
+                    case SKPathVerb.Line:
+                        result.AddLine(p[0].X, p[0].Y, p[1].X, p[1].Y);
+                        break;
+                    case SKPathVerb.Quad:
+                        result.AddBezier(p[0].X, p[0].Y,
+                            p[0].X + (p[1].X - p[0].X) * 2 / 3, p[0].Y + (p[1].Y - p[0].Y) * 2 / 3,
+                            p[2].X + (p[1].X - p[2].X) * 2 / 3, p[2].Y + (p[1].Y - p[2].Y) * 2 / 3,
+                            p[2].X, p[2].Y);
+                        break;
+                    case SKPathVerb.Cubic:
+                        result.AddBezier(p[0].X, p[0].Y, p[1].X, p[1].Y, p[2].X, p[2].Y, p[3].X, p[3].Y);
+                        break;
+                    case SKPathVerb.Close:
+                        result.CloseFigure();
+                        break;
+                    default:
+                        throw new NotSupportedException($"Glyph outline segment: {verb}");
+                }
+            }
+            return result;
+        }
+
         // Converts AbstractPath (GDI+ PathPointType byte flags) to XGraphicsPath.
         // PathPointType: 0=Start, 1=Line, 3=Bezier, 0x80=CloseSubpath
         private static XGraphicsPath ToXPath(AbstractPath path)
@@ -341,9 +375,19 @@ namespace Maps.Graphics
             return new SizeF((float)size.Width, (float)size.Height);
         }
 
-        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment)
+        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment, AbstractPen? pen = null)
         {
             ApplyBrush(brush);
+            if (pen != null)
+            {
+                ApplyPen(pen);
+                // PDFsharp's cross-platform build does not implement XGraphicsPath.AddString.
+                using var text = BitmapGraphics.TextPath(s, font, x, y, alignment);
+                var outline = ToXPath(text);
+                _g.DrawPath(_pen, outline);
+                _g.DrawPath(_brush, outline);
+                return;
+            }
             var xfont = GetXFont(font);
             _g.DrawString(s, xfont, _brush, x, y, ToXStringFormat(alignment));
         }

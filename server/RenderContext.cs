@@ -156,6 +156,9 @@ namespace Maps.Rendering
                             { "Hyd9", prepare("/res/Candy/Hyd9.png") },
                             { "HydA", prepare("/res/Candy/HydA.png") },
                             { "Belt", prepare("/res/Candy/Belt.png") },
+                            { "min-wet", prepare("/res/Candy/mong-wet.png")},
+                            { "min-dry", prepare("/res/Candy/mong-dry.png")},
+                            { "min-ast", prepare("/res/Candy/mong-ast.png")},
                         };
             }
         }
@@ -397,22 +400,23 @@ namespace Maps.Rendering
                 {
                     solidBrush.Color = Color.FromArgb(128, styles.backgroundColor);
                     foreach (Sector sector in selector.Sectors
-                        .Where(sector => !sector.Tags.Contains("Official") && !sector.Tags.Contains("Preserve") && !sector.Tags.Contains("InReview")))
+                        .Where(sector => !sector.Tags.Contains(SecondSurvey.OFFICIAL) && !sector.Tags.Contains(SecondSurvey.PRESERVE) &&
+                        !sector.Tags.Contains(SecondSurvey.IN_REVIEW) && !sector.Tags.Contains(SecondSurvey.UNREVIEWED)))
                         graphics.DrawRectangle(solidBrush, sector.Bounds);
                 }
                 if (styles.colorCodeSectorStatus && styles.worlds.visible)
                 {
                     foreach (Sector sector in selector.Sectors)
                     {
-                        if (sector.Tags.Contains("Official"))
+                        if (sector.Tags.Contains(SecondSurvey.OFFICIAL))
                             solidBrush.Color = Color.FromArgb(128, TravellerColors.Red);
-                        else if (sector.Tags.Contains("InReview"))
+                        else if (sector.Tags.Contains(SecondSurvey.IN_REVIEW))
                             solidBrush.Color = Color.FromArgb(128, Color.Orange);
-                        else if (sector.Tags.Contains("Unreviewed"))
+                        else if (sector.Tags.Contains(SecondSurvey.UNREVIEWED))
                             solidBrush.Color = Color.FromArgb(128, TravellerColors.Amber);
-                        else if (sector.Tags.Contains("Apocryphal"))
+                        else if (sector.Tags.Contains(SecondSurvey.APOCRYPHAL))
                             solidBrush.Color = Color.FromArgb(128, Color.Magenta);
-                        else if (sector.Tags.Contains("Preserve"))
+                        else if (sector.Tags.Contains(SecondSurvey.PRESERVE))
                             solidBrush.Color = Color.FromArgb(128, TravellerColors.Green);
                         else
                             continue;
@@ -685,13 +689,27 @@ namespace Maps.Rendering
                     return;
 
                 styles.macroBorders.pen.Apply(ref pen);
+                solidBrush.Color = styles.macroBorders.fillColor;
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 foreach (var vec in borderFiles
                     .Select(file => resourceManager.GetCachedXmlFileObject<VectorObject>(file))
                     .OfType<VectorObject>()
                     .Where(vec => (vec.MapOptions & options & MapOptions.BordersMask) != 0))
                 {
-                    vec.Draw(graphics, tileRect, pen);
+                    if (styles.colorMacroBorders)
+                    {
+                        if (vec.Color != null)
+                        {
+                            pen.Color = vec.Color.Value;
+                            solidBrush.Color = Color.FromArgb(styles.macroBorders.fillColor.A, vec.Color.Value);
+                        }
+                        else
+                        {
+                            pen.Color = styles.macroBorders.pen.color;
+                            solidBrush.Color = styles.macroBorders.fillColor;
+                        }
+                    }
+                    vec.Draw(graphics, tileRect, pen, solidBrush);
                 }
             }
 
@@ -880,9 +898,12 @@ namespace Maps.Rendering
                             };
                             using (graphics.Save())
                             {
-                                graphics.TranslateTransform(px + 0.5f, py + yOffset);
+                                graphics.TranslateTransform(px + 0.5f, py + 0.5f + yOffset);
                                 graphics.ScaleTransform(styles.hexContentScale / Astrometrics.ParsecScaleX, styles.hexContentScale / Astrometrics.ParsecScaleY);
-                                graphics.DrawString(hex, styles.hexNumber.Font, solidBrush, 0, 0, Graphics.StringAlignment.TopCenter);
+                                graphics.DrawString(hex, styles.hexNumber.Font, solidBrush,
+                                    styles.hexNumber.position.X,
+                                    styles.hexNumber.position.Y,
+                                    Graphics.StringAlignment.TopCenter);
                             }
                         }
                     }
@@ -1048,7 +1069,7 @@ namespace Maps.Rendering
                                         using (graphics.Save())
                                         {
                                             graphics.ScaleTransform(Astrometrics.ParsecScaleX, Astrometrics.ParsecScaleY);
-                                            graphics.ScaleTransform(0.95f, 0.95f);
+                                            graphics.ScaleTransform(0.925f, 0.925f);
                                             elem.pen.Apply(ref pen);
                                             graphics.DrawPath(pen, RenderUtil.HexPath);
                                         }
@@ -1058,7 +1079,7 @@ namespace Maps.Rendering
                                         if (!elem.fillColor.IsEmpty)
                                         {
                                             solidBrush.Color = elem.fillColor;
-                                            graphics.DrawEllipse(solidBrush, -0.4f, -0.4f, 0.8f, 0.8f);
+                                            graphics.DrawEllipse(solidBrush, -styles.zoneRadius, -styles.zoneRadius, styles.zoneRadius * 2, styles.zoneRadius * 2);
                                         }
 
                                         PenInfo pi = elem.pen;
@@ -1071,12 +1092,12 @@ namespace Maps.Rendering
                                                 using (graphics.Save())
                                                 {
                                                     graphics.IntersectClip(new RectangleF(-.5f, -.5f, 1f, renderUWP ? 0.65f : 0.75f));
-                                                    graphics.DrawEllipse(pen, -0.4f, -0.4f, 0.8f, 0.8f);
+                                                    graphics.DrawEllipse(pen, -styles.zoneRadius, -styles.zoneRadius, styles.zoneRadius * 2, styles.zoneRadius * 2);
                                                 }
                                             }
                                             else
                                             {
-                                                graphics.DrawEllipse(pen, -0.4f, -0.4f, 0.8f, 0.8f);
+                                                graphics.DrawEllipse(pen, -styles.zoneRadius, -styles.zoneRadius, styles.zoneRadius * 2, styles.zoneRadius * 2);
                                             }
                                         }
                                     }
@@ -1097,7 +1118,8 @@ namespace Maps.Rendering
                                 solidBrush.Color = styles.hexNumber.textColor;
                                 graphics.DrawString(hex, styles.hexNumber.Font, solidBrush,
                                     styles.hexNumber.position.X,
-                                    styles.hexNumber.position.Y, Graphics.StringAlignment.TopCenter);
+                                    styles.hexNumber.position.Y,
+                                    Graphics.StringAlignment.TopCenter);
                             }
                             #endregion
                         }
@@ -1107,6 +1129,8 @@ namespace Maps.Rendering
                             Stylesheet.StyleElement? elem = ZoneStyle(world);
                             TextBackgroundStyle worldTextBackgroundStyle = (!elem?.fillColor.IsEmpty ?? false)
                                 ? TextBackgroundStyle.None : styles.worlds.textBackgroundStyle;
+                            TextBackgroundStyle starportTextBackgroundStyle = (!elem?.fillColor.IsEmpty ?? false)
+                                ? TextBackgroundStyle.None : styles.starport.textBackgroundStyle;
 
                             if (!isPlaceholder)
                             {
@@ -1128,7 +1152,7 @@ namespace Maps.Rendering
                                     string starport = world.Starport.ToString();
                                     if (styles.showTL)
                                         starport += "-" + SecondSurvey.ToHex(world.TechLevel);
-                                    DrawWorldLabel(worldTextBackgroundStyle, solidBrush, styles.worlds.textColor, styles.starport.position, styles.starport.Font, starport);
+                                    DrawWorldLabel(starportTextBackgroundStyle, solidBrush, styles.worlds.textColor, styles.starport.position, styles.starport.Font, starport);
                                 }
                                 #endregion
 
@@ -1136,7 +1160,7 @@ namespace Maps.Rendering
                                 if (renderUWP)
                                 {
                                     solidBrush.Color = styles.uwp.fillColor;
-                                    DrawWorldLabel(styles.uwp.textBackgroundStyle, solidBrush, styles.uwp.textColor, styles.uwp.position, styles.hexNumber.Font, world.UWP);
+                                    DrawWorldLabel(styles.uwp.textBackgroundStyle, solidBrush, styles.uwp.textColor, styles.uwp.position, styles.uwp.Font, world.UWP);
                                 }
                                 #endregion
 
@@ -1235,7 +1259,27 @@ namespace Maps.Rendering
                                     using (graphics.Save())
                                     {
                                         graphics.TranslateTransform(styles.DiscPosition.X, styles.DiscPosition.Y);
-                                        if (world.Size <= 0)
+                                        if (styles.useBasicWorldImages)
+                                        {
+                                            AbstractImage img;
+                                            float w = styles.discRadius*2;
+                                            float h = styles.discRadius*2;
+                                            if (world.Size <= 0)
+                                            {
+                                                img = images.worldImages["min-ast"]!;
+                                                w *= 1.14f;
+                                            }
+                                            else if (world.Hydrographics == 0)
+                                            {
+                                                img = images.worldImages["min-dry"]!;
+                                            }
+                                            else
+                                            {
+                                                img = images.worldImages["min-wet"];
+                                            }
+
+                                            graphics.DrawImage(img, -w/2, -h/2, w, h);
+                                        } else if (world.Size <= 0)
                                         {
                                             #region Asteroid-Belt
                                             if (styles.worldDetails.HasFlag(WorldDetails.Asteroids))
@@ -1249,7 +1293,7 @@ namespace Maps.Rendering
                                                 int[] lpy = { -2, -2, -2, 0, 0, 0, 0, 2, 2, 2 };
                                                 float[] lpr = { 0.5f, 0.9f, 0.5f, 0.6f, 0.9f, 0.9f, 0.6f, 0.5f, 0.9f, 0.5f };
 
-                                                solidBrush.Color = styles.worlds.textColor;
+                                                solidBrush.Color = styles.worldBelt.fillColor;
 
                                                 // Random generator is seeded with world location so it is always the same
                                                 Random rand = new Random(world.Coordinates.X ^ world.Coordinates.Y);
@@ -1560,19 +1604,27 @@ namespace Maps.Rendering
 
                     default:
                     case TextBackgroundStyle.Rectangle:
-                        if (!styles.fillMicroBorders)
-                        {
-                            // TODO: Implement this with a clipping region instead
-                            brush.Color = styles.backgroundColor;
-                            graphics.DrawRectangle(brush, position.X - size.Width / 2, position.Y - size.Height / 2, size.Width, size.Height);
-                        }
+                        if (styles.fillMicroBorders)
+                            break;
+
+                        // TODO: Implement this with a clipping region instead
+                        brush.Color = styles.backgroundColor;
+                        graphics.DrawRectangle(brush, position.X - size.Width / 2, position.Y - size.Height / 2, size.Width, size.Height);
                         break;
 
                     case TextBackgroundStyle.Filled:
                         graphics.DrawRectangle(brush, position.X - size.Width / 2, position.Y - size.Height / 2, size.Width, size.Height);
                         break;
 
+                    case TextBackgroundStyle.ThinFilled:
+                        graphics.DrawRectangle(brush, position.X - size.Width / 2, position.Y - size.Height * 0.9f / 2, size.Width, size.Height * 0.8f);
+                        break;
+
                     case TextBackgroundStyle.Outline:
+                        if (styles.fillMicroBorders)
+                            break;
+                        goto case TextBackgroundStyle.Shadow;
+
                     case TextBackgroundStyle.Shadow:
                         {
                             // TODO: These scaling factors are constant for a render; compute once
@@ -1619,6 +1671,7 @@ namespace Maps.Rendering
                 using (graphics.Save())
                 {
                     AbstractBrush solidBrush = new AbstractBrush();
+                    AbstractPen outlinePen = new AbstractPen(styles.worlds.textColor, 0.04f); // TODO: dedicated style?
 
                     graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -1637,9 +1690,22 @@ namespace Maps.Rendering
                             labelPos.X += border.LabelOffsetX * 0.7f;
                             labelPos.Y -= border.LabelOffsetY * 0.7f;
 
-                            RenderUtil.DrawLabel(graphics, label, labelPos, styles.microBorders.Font, solidBrush, styles.microBorders.textStyle);
+                            AbstractPen? pen = null;
+                            if (styles.colorizeMicroBorderLabels)
+                            {
+                                Color color;
+                                LineStyle lineStyle;
+                                GetBorderColorAndStyle(sector, border, out color, out lineStyle);
+                                solidBrush.Color = color;
+
+                                outlinePen.Color = ColorUtil.SufficientContrast(color, styles.worlds.textColor) ? styles.worlds.textColor : styles.backgroundColor;
+                                pen = outlinePen;
+                            }
+
+                            RenderUtil.DrawLabel(graphics, label, labelPos, styles.microBorders.Font, solidBrush, styles.microBorders.textStyle, pen);
                         }
 
+                        solidBrush.Color = styles.microBorders.textColor;
                         foreach (Label label in sector.Labels)
                         {
                             string text = label.Text;
@@ -1658,7 +1724,7 @@ namespace Maps.Rendering
                                 _ => styles.microBorders.Font,
                             };
 
-                            if (!styles.grayscale &&
+                            if (!styles.monochrome &&
                                 label.Color != null &&
                                 ColorUtil.NoticeableDifference(label.Color.Value, styles.backgroundColor) &&
                                 (label.Color != Label.DefaultColor))
@@ -1711,20 +1777,20 @@ namespace Maps.Rendering
                         routeWidth ??= (float?)ssr.GetNumber("width") ?? 1.0f;
 
                         // In grayscale, convert default color and style to non-default style
-                        if (styles.grayscale && !routeColor.HasValue && !routeStyle.HasValue)
+                        if (styles.monochrome && !routeColor.HasValue && !routeStyle.HasValue)
                             routeStyle = LineStyle.Dashed;
 
                         routeColor ??= styles.microRoutes.pen.color;
                         routeStyle ??= LineStyle.Solid;
 
                         // Ensure color is visible
-                        if (styles.grayscale || !ColorUtil.NoticeableDifference(routeColor.Value, styles.backgroundColor))
+                        if (styles.monochrome || !ColorUtil.NoticeableDifference(routeColor.Value, styles.backgroundColor))
                             routeColor = styles.microRoutes.pen.color; // default
 
                         if (routeStyle.Value == LineStyle.None)
                             continue;
 
-                        pen.Color = routeColor.Value;
+                        pen.Color = Color.FromArgb(styles.microRoutes.pen.color.A, routeColor.Value);
                         pen.Width = routeWidth.Value * baseWidth;
                         pen.DashStyle = LineStyleToDashStyle(routeStyle.Value);
 
@@ -1779,6 +1845,25 @@ namespace Maps.Rendering
                     _ => throw new NotImplementedException(),
                 };
 
+            private void GetBorderColorAndStyle(Sector sector, Border border, out Color color, out LineStyle lineStyle)
+            {
+                Color? borderColor = border.Color;
+                LineStyle? borderStyle = border.Style;
+
+                SectorStylesheet.StyleResult ssr = sector.ApplyStylesheet("border", border.Allegiance);
+                borderStyle ??= ssr.GetEnum<LineStyle>("style") ?? LineStyle.Solid;
+                borderColor ??= ssr.GetColor("color") ?? styles.microBorders.pen.color;
+
+                if (styles.monochrome ||
+                    !ColorUtil.NoticeableDifference(borderColor.Value, styles.backgroundColor))
+                {
+                    borderColor = styles.microBorders.pen.color; // default
+                }
+
+                color = borderColor.Value;
+                lineStyle = borderStyle.Value;
+            }
+
             private enum BorderLayer { Fill, Shade, Stroke, Regions };
             private void DrawMicroBorders(BorderLayer layer)
             {
@@ -1822,24 +1907,15 @@ namespace Maps.Rendering
 
                             AbstractPath drawPath = new AbstractPath(borderPath.points, borderPath.types);
 
-                            Color? borderColor = border.Color;
-                            LineStyle? borderStyle = border.Style;
+                            Color borderColor;
+                            LineStyle borderStyle;
+                            GetBorderColorAndStyle(sector, border, out borderColor, out borderStyle);
 
-                            SectorStylesheet.StyleResult ssr = sector.ApplyStylesheet("border", border.Allegiance);
-                            borderStyle ??= ssr.GetEnum<LineStyle>("style") ?? LineStyle.Solid;
-                            borderColor ??= ssr.GetColor("color") ?? styles.microBorders.pen.color;
-
-                            if (layer == BorderLayer.Stroke && borderStyle.Value == LineStyle.None)
+                            if (layer == BorderLayer.Stroke && borderStyle == LineStyle.None)
                                 continue;
 
-                            if (styles.grayscale ||
-                                !ColorUtil.NoticeableDifference(borderColor.Value, styles.backgroundColor))
-                            {
-                                borderColor = styles.microBorders.pen.color; // default
-                            }
-
-                            pen.Color = borderColor.Value;
-                            pen.DashStyle = LineStyleToDashStyle(borderStyle.Value);
+                            pen.Color = borderColor;
+                            pen.DashStyle = LineStyleToDashStyle(borderStyle);
 
                             // Allow style to override
                             if (styles.microBorders.pen.dashStyle != Graphics.DashStyle.Solid)
@@ -1863,7 +1939,7 @@ namespace Maps.Rendering
                                     {
                                         case BorderLayer.Regions:
                                         case BorderLayer.Fill:
-                                            solidBrush.Color = Color.FromArgb(FILL_ALPHA, borderColor.Value);
+                                            solidBrush.Color = Color.FromArgb(FILL_ALPHA, borderColor);
                                             graphics.DrawPath(solidBrush, drawPath);
                                             break;
                                         case BorderLayer.Shade:
@@ -1879,7 +1955,7 @@ namespace Maps.Rendering
                                 {
                                     case BorderLayer.Regions:
                                     case BorderLayer.Fill:
-                                        solidBrush.Color = Color.FromArgb(FILL_ALPHA, borderColor.Value);
+                                        solidBrush.Color = Color.FromArgb(FILL_ALPHA, borderColor);
                                         graphics.DrawClosedCurve(solidBrush, borderPath.points);
                                         break;
 

@@ -57,7 +57,7 @@ app.MapGet("/go/{sector}/{hex}", (string sector, string hex) =>
         : Results.Redirect($"/?sector={sector}&subsector={hex}", permanent: false));
 
 app.MapGet("/booklet/{sector}", (string sector) =>
-    Results.Redirect($"/make/booklet?sector={sector}", permanent: false));
+    Results.Redirect($"/print/booklet?sector={sector}", permanent: false));
 
 app.MapGet("/sheet/{sector}/{hex}", (string sector, string hex) =>
     Results.Redirect($"/print/world?sector={sector}&hex={hex}", permanent: false));
@@ -825,7 +825,7 @@ app.MapGet("/data/{sector}/metadata",   (HttpContext ctx, string sector) => Rend
 app.MapGet("/data/{sector}/msec",       (HttpContext ctx, string sector) => RenderMSEC(ctx, sector: sector));
 app.MapMethods("/data/{sector}/image",  ["GET","POST"], (HttpContext ctx, string sector) => RenderPoster(ctx, sector, null, null));
 app.MapGet("/data/{sector}/booklet",    (string sector) =>
-    Results.Redirect($"/make/booklet?sector={sector}", permanent: false));
+    Results.Redirect($"/print/booklet?sector={sector}", permanent: false));
 
 // Quadrant
 app.MapGet("/data/{sector}/{quadrant:regex(^(alpha|beta|gamma|delta)$)}",

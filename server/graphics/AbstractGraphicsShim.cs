@@ -52,7 +52,7 @@ namespace Maps.Graphics
         void DrawImageAlpha(float alpha, AbstractImage image, RectangleF targetRect);
 
         SizeF MeasureString(string text, AbstractFont font);
-        void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment format);
+        void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment format, AbstractPen? pen = null);
 
         AbstractGraphicsState Save();
         void Restore(AbstractGraphicsState state);

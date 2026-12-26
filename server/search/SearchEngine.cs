@@ -113,7 +113,7 @@ namespace Maps.Search
                     if (!sector.Tags.Contains("OTU") && !sector.Tags.Contains("Faraway"))
                         continue;
 
-                    string suffix = sector.Tags.Contains("Apocryphal") ? " (Apocryphal)" :
+                    string suffix = sector.Tags.Contains(SecondSurvey.APOCRYPHAL) ? " (Apocryphal)" :
                                     sector.Tags.Contains("Alternate")  ? " (Alternate)"  : "";
 
                     foreach (Name name in sector.Names)

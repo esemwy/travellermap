@@ -102,7 +102,7 @@ namespace Maps.Graphics
             return skPath;
         }
 
-        private SKFont CreateFont(AbstractFont font)
+        private static SKFont CreateFont(AbstractFont font)
         {
             var skStyle = SKFontStyle.Normal;
             if (font.Bold && font.Italic) skStyle = SKFontStyle.BoldItalic;
@@ -364,46 +364,44 @@ namespace Maps.Graphics
             return new SizeF(width, height);
         }
 
-        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment)
+        public void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment alignment, AbstractPen? pen = null)
         {
             ApplyBrush(brush);
-            using var skFont = CreateFont(font);
-            using var paint = new SKPaint { Color = _fillPaint.Color, IsAntialias = _fillPaint.IsAntialias };
-
-            skFont.GetFontMetrics(out var metrics);
-            float ascent = -metrics.Ascent; // ascent is negative in SkiaSharp
-
-            float textWidth = skFont.MeasureText(s);
-            float textHeight = metrics.Descent - metrics.Ascent;
-
-            float drawX = x, drawY = y;
-
-            switch (alignment)
+            if (pen != null)
             {
-                case StringAlignment.Baseline:
-                    drawY = y; // caller passes baseline position
-                    break;
-                case StringAlignment.Centered:
-                    drawX = x - textWidth / 2;
-                    drawY = y - textHeight / 2 + ascent;
-                    break;
-                case StringAlignment.TopLeft:
-                    drawY = y + ascent;
-                    break;
-                case StringAlignment.TopCenter:
-                    drawX = x - textWidth / 2;
-                    drawY = y + ascent;
-                    break;
-                case StringAlignment.TopRight:
-                    drawX = x - textWidth;
-                    drawY = y + ascent;
-                    break;
-                case StringAlignment.CenterLeft:
-                    drawY = y - textHeight / 2 + ascent;
-                    break;
+                ApplyPen(pen);
+                using var path = TextPath(s, font, x, y, alignment);
+                _canvas.DrawPath(path, _strokePaint);
+                _canvas.DrawPath(path, _fillPaint);
+                return;
             }
+            using var skFont = CreateFont(font);
+            SKPoint origin = TextOrigin(skFont, s, x, y, alignment);
+            _canvas.DrawText(s, origin.X, origin.Y, skFont, _fillPaint);
+        }
 
-            _canvas.DrawText(s, drawX, drawY, skFont, paint);
+        internal static SKPath TextPath(string s, AbstractFont font, float x, float y, StringAlignment alignment)
+        {
+            using var skFont = CreateFont(font);
+            return skFont.GetTextPath(s, TextOrigin(skFont, s, x, y, alignment));
+        }
+
+        // Baseline start point that places the text at x, y with the given alignment.
+        private static SKPoint TextOrigin(SKFont font, string s, float x, float y, StringAlignment alignment)
+        {
+            font.GetFontMetrics(out var metrics);
+            float width = font.MeasureText(s);
+            float top = y - metrics.Ascent;
+            float middle = y - (metrics.Descent + metrics.Ascent) / 2;
+            return alignment switch
+            {
+                StringAlignment.Centered => new SKPoint(x - width / 2, middle),
+                StringAlignment.TopLeft => new SKPoint(x, top),
+                StringAlignment.TopCenter => new SKPoint(x - width / 2, top),
+                StringAlignment.TopRight => new SKPoint(x - width, top),
+                StringAlignment.CenterLeft => new SKPoint(x, middle),
+                _ => new SKPoint(x, y),
+            };
         }
 
         // ── State save/restore ───────────────────────────────────────────────

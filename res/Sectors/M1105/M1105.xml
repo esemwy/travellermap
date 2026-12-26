@@ -93,8 +93,8 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Y>-5</Y>
     <X>-7</X>
     <Name Lang="zh">Zhiensh</Name>
-    <DataFile Source="Mongoose Publishing" Author="Isabella Treccani-Chinelli" Type="TabDelimited">Zhiensh.tab</DataFile>
-    <MetadataFile Source="Mongoose Publishing" Author="Isabella Treccani-Chinelli">Zhiensh.xml</MetadataFile>
+    <DataFile Source="The Core Expeditions" Publisher="Mongoose Publishing" Author="Isabella Treccani-Chinelli" Type="TabDelimited">Zhiensh.tab</DataFile>
+    <MetadataFile Source="The Core Expeditions" Publisher="Mongoose Publishing" Author="Isabella Treccani-Chinelli">Zhiensh.xml</MetadataFile>
   </Sector>
   <Sector>
     <Y>-5</Y>
@@ -1122,47 +1122,14 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Name Lang="zh">Tsadra</Name>
     <Name Publisher="HIWG">Farway</Name>
     <DataFile Author="Dale Jenkins">Tsadra.sec</DataFile>
-    <Subsectors Author="Dale Jenkins">
-      <Subsector Index="A">Adrablar</Subsector>
-      <Subsector Index="B">Ziebell</Subsector>
-      <Subsector Index="C">Tash</Subsector>
-      <Subsector Index="D">Driaflzha</Subsector>
-      <Subsector Index="E">Ezh'Bremla</Subsector>
-      <Subsector Index="F">Ritsie</Subsector>
-      <Subsector Index="G">Lisheen</Subsector>
-      <Subsector Index="H">Iplzhdr</Subsector>
-      <Subsector Index="I">Adrsidle</Subsector>
-      <Subsector Index="J">Jdibla</Subsector>
-      <Subsector Index="K">Chazhdar</Subsector>
-      <Subsector Index="L">Fjords</Subsector>
-      <Subsector Index="M">Ozenj</Subsector>
-      <Subsector Index="N">Febasi</Subsector>
-      <Subsector Index="O">Shtiaiqr'</Subsector>
-      <Subsector Index="P">Zhdoekl</Subsector>
-    </Subsectors>
-    <Allegiances Author="Dale Jenkins">
-      <Allegiance Code="Ed">Eiaplial Davr</Allegiance>
-      <Allegiance Code="Fj">Fjords</Allegiance>
-      <Allegiance Code="Tn">Tsadra Nadir</Allegiance>
-      <Allegiance Code="Tc">Talpaku Client</Allegiance>
-      <Allegiance Code="Tl">Talpaku Communality</Allegiance>
-    </Allegiances>
-    <Borders>
-      <Border Allegiance="Ed" Color="purple" LabelPosition="1605">1104 1204 1304 1403 1402 1401 1301 1200 1300 1400 1500 1600 1700 1800 1801 1902 1903 2003 2004 2105 2205 2206 2207 2107 2006 1907 1807 1707 1606 1507 1407 1307 1207 1107 1106 1105 1104</Border>
-      <Border Allegiance="Fj" Color="gray" LabelPosition="2725">2322 2422 2522 2622 2722 2822 2922 3022 3123 3223 3124 3125 3025 2926 2927 2928 2827 2826 2726 2625 2525 2424 2324 2323 2322</Border>
-      <Border Allegiance="Tn" Color="tan" LabelPosition="1219">0709 0808 0809 0910 1010 1110 1209 1310 1410 1510 1609 1710 1809 1810 1911 2011 1912 1812 1813 1714 1715 1716 1717 1718 1719 1819 1720 1721 1621 1622 1523 1423 1324 1223 1124 1023 0923 0922 0821 0921 0920 0919 0918 0917 0916 0915 0914 0913 0812 0811 0711 0710 0709</Border>
-      <Border Allegiance="Tl" Color="orange" LabelPosition="3127" WrapLabel="true">
-        3128 3227 3327 3328 3329 3330 3229 3129 3128
-      </Border>
-      <Border Allegiance="ZhCo">1916 2015 2014 2114 2113 2212 2211 2311 2310 2309 2408 2407 2406 2405 2404 2304 2303 2202 2201 2101 2100 2200 2300 2400 2500 2600 2700 2800 2900 3000 3100 3200 3300 3301 3302 3303 3304 3305 3306 3307 3308 3309 3310 3311 3312 3313 3314 3315 3316 3317 3318 3218 3219 3220 3120 3019 2920 2820 2720 2620 2520 2420 2320 2219 2119 2118 2017 1917 1916</Border>
-    </Borders>
+    <MetadataFile Author="Dale Jenkins">Tsadra.xml</MetadataFile>
   </Sector>
   <Sector>
     <Y>-1</Y>
     <X>-7</X>
     <Name Lang="zh">Yiklerzdanzh</Name>
     <Name Publisher="HIWG">Horizon's Edge</Name>
-    <DataFile Publisher="HIWG Australia" Author="David Schneider, Grant Sinclair" Source-Milieu="1200" Ref="http://zho.berka.com/data/TNE/sector.pl?sector=YIKLER">yiklerzdanzh.sec</DataFile>
+    <DataFile Publisher="HIWG Australia" Author="David Schneider, Grant Sinclair" Source-Milieu="1200" Ref="http://zho.berka.com/data/TNE/sector.pl?sector=YIKLER" Type="TabDelimited">Yiklerzdanzh.tab</DataFile>
     <MetadataFile Publisher="HIWG Australia" Author="David Schneider, Grant Sinclair" Source-Milieu="1200" Ref="http://zho.berka.com/data/TNE/sector.pl?sector=YIKLER">Yiklerzdanzh.xml</MetadataFile>
   </Sector>
   <Sector Abbreviation="Farf" Tags="InReview">
@@ -1267,7 +1234,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Borders>
       <Border Allegiance="K1" Color="lime">1506 1605 1604 1603 1703 1803 1903 2003 2103 2104 2204 2205 2206 2207 2208 2109 2009 1910 1810 1809 1709 1708 1607 1606 1506</Border>
       <Border Allegiance="K2" Color="lime">1825 1925 1924 1923 2022 2021 2020 2019 2018 2017 2016 2015 2014 2114 2213 2212 2211 2312 2313 2314 2414 2415 2416 2517 2617 2618 2619 2720 2721 2722 2723 2724 2725 2726 2727 2728 2729 2730 2630 2531 2532 2432 2333 2233 2232 2132 2031 2030 2029 1929 1928 1827 1826 1825</Border>
-      <Border Allegiance="K3" Color="yellowgreen">0133 0232 0332 0331 0430 0530 0529 0628 0728 0827 0927 1026 1126 1125 1124 1123 1122 1121 1120 1119 1219 1319 1320 1420 1521 1621 1622 1623 1624 1725 1726 1727 1728 1628 1629 1630 1631 1532 1432 1333 1233 1134 1034 0935 0936 0937 0938 0838 0739 0740 0640 0641 0541 0441 0341 0241 0141 0140 0139 0138 0137 0136 0135 0134 0133</Border>
+      <Border Allegiance="K3" Color="yellowgreen">0133 0232 0332 0331 0430 0530 0529 0628 0728 0827 0927 1026 1126 1125 1124 1123 1122 1121 1120 1119 1219 1319 1320 1420 1521 1621 1622 1623 1624 1725 1726 1727 1728 1628 1629 1630 1631 1532 1432 1333 1233 1134 1034 0935 0936 0937 0938 0838 0739 0740 0741 0641 0541 0441 0341 0241 0141 0140 0139 0138 0137 0136 0135 0134 0133</Border>
       <Border Allegiance="K4" Color="darkgreen">
         2438 2538 2537 2536 2635 2735 2835 2936 3036 3136 3137 3237 3338 3339 3340 3341 3241 3141 3041 2941 2841 2741 2641 2541 2540 2539 2438
       </Border>
@@ -1694,7 +1661,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <DataFile Source="CORE" Ref="http://www.ocean-of-storms.com/core/astrogat/hB.htm" Type="TabDelimited">Afawahisa.tab</DataFile>
     <MetadataFile>Afawahisa.xml</MetadataFile>
   </Sector>
-  <Sector Abbreviation="Hlak" Tags="Official">
+  <Sector Abbreviation="Hlak" Tags="Official" Selected="true">
     <Y>2</Y>
     <X>-4</X>
     <Name Lang="as">Hlakhoi</Name>
@@ -1707,6 +1674,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
 
       ]]>
     </Credits>
+  <Product Publisher="Mongoose Publishing" Author="Randy Dorman" Title="The Aslan Hierate" Ref="https://www.mongoosepublishing.com/products/the-aslan-hierate" Image="https://travellermap.s3.amazonaws.com/images/covers/the_aslan_hierate.jpg" />
     <DataFile Source="Traveller 5 Second Survey" Milieu="M1105" Type="TabDelimited">Hlakhoi.tab</DataFile>
     <Subsectors Source="CORE">
       <Subsector Index="A">Oheerl</Subsector>
@@ -2304,7 +2272,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Y>4</Y>
     <X>-7</X>
     <Name Lang="as">Kefiykhta</Name>
-    <DataFile Source="Solomani and Aslan (dotmap)" Ref="https://travellermap.com/data/kefiykhta" Author="Randy Dorman" Type="TabDelimited">Kefiykhta.tab</DataFile>
+    <DataFile Source="Solomani and Aslan" Ref="https://travellermap.com/data/kefiykhta" Author="Randy Dorman" Type="TabDelimited">Kefiykhta.tab</DataFile>
     <Labels>
       <Label Hex="2413" Color="White" Wrap="false">Keawe Rift</Label>
     </Labels>
@@ -2361,7 +2329,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Y>4</Y>
     <X>-5</X>
     <Name Lang="as">Etakhasoa</Name>
-    <DataFile Source="Solomani and Aslan (dotmap)" Ref="https://travellermap.com/data/etakhasoa" Author="Randy Dorman" Type="TabDelimited">Etakhasoa.tab</DataFile>
+    <DataFile Source="Solomani and Aslan" Ref="https://travellermap.com/data/etakhasoa" Author="Randy Dorman" Type="TabDelimited">Etakhasoa.tab</DataFile>
     <Subsectors>
       <Subsector Index="A">Teao</Subsector>
       <Subsector Index="B">Ha</Subsector>
@@ -2516,14 +2484,14 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <Y>4</Y>
     <X>-1</X>
     <Name>Canopus</Name>
-    <DataFile Source="Randy Dorman" Type="TabDelimited">Canopus.tab</DataFile>
+    <DataFile Author="Randy Dorman" Type="TabDelimited">Canopus.tab</DataFile>
     <MetadataFile>Canopus.xml</MetadataFile>
   </Sector>
   <Sector Abbreviation="Alde" Tags="InReview">
     <Y>4</Y>
     <X>0</X>
     <Name>Aldebaran</Name>
-    <DataFile Source="Randy Dorman" Type="TabDelimited">Aldebaran.tab</DataFile>
+    <DataFile Author="Randy Dorman" Type="TabDelimited">Aldebaran.tab</DataFile>
     <MetadataFile>Aldebaran.xml</MetadataFile>
   </Sector>
   <Sector Abbreviation="Newo" Tags="InReview">
@@ -2871,7 +2839,7 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <X>-1</X>
     <Name>Hanstone</Name>
     <Name Lang="as" Publisher="HIWG">Ftetlao'</Name>
-    <Product Publisher="Mongoose Publishing" Author="Martin J. Dougherty" Title="Cluster Truck" Ref="https://www.mongoosepublishing.com/products/cluster-truck" />
+    <Product Publisher="Mongoose Publishing" Author="Martin J. Dougherty" Title="Cluster Truck" Ref="https://www.mongoosepublishing.com/products/cluster-truck" Image="https://travellermap.s3.amazonaws.com/images/covers/cluster_truck.jpg" />
     <DataFile Author="Jo Grant, Jeff Zeitlin, Matthew Collins, Martin J. Dougherty" Type="SecondSurvey">Hanstone.txt</DataFile>
     <Subsectors Source="Jo Grant">
       <Subsector Index="A">Grieg</Subsector>
@@ -3130,11 +3098,13 @@ Left:   0041 0040 0039 0038 0037 0036 0035 0034 0033 0032 0031 0030 0029 0028 00
     <X>-3</X>
     <Name Lang="as" Publisher="HIWG">Elyetleisiyea</Name>
   </Sector>
-  <Sector>
+  <Sector Abbreviation="Ahri" Tags="Unofficial">
     <Y>6</Y>
     <X>-2</X>
     <Name Lang="as" Source="GURPS Traveller: Alien Races 2">Ahriman</Name>
     <Name Lang="as" Publisher="HIWG">Eose'o</Name>
+    <DataFile Author="Leigh Heron" Source="GURPS Traveller: Alien Races 2" Milieu="M1105" Type="TabDelimited">Ahriman.tab</DataFile>
+    <MetadataFile Author="Leigh Heron">Ahriman.xml</MetadataFile>
   </Sector>
   <Sector>
     <Y>6</Y>

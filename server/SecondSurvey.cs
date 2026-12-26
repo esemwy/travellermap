@@ -11,6 +11,13 @@ namespace Maps
 {
     internal static class SecondSurvey
     {
+        public const string OFFICIAL = "Official";
+        public const string IN_REVIEW = "InReview";
+        public const string UNREVIEWED = "Unreviewed";
+        public const string PRESERVE = "Preserve";
+        public const string APOCRYPHAL = "Apocryphal";
+        public const string UNOFFICIAL = "Unofficial";
+
         #region eHex
         private const string HEX = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
         // Decimal hi:              0000000000111111111122222222223333
@@ -170,9 +177,9 @@ namespace Maps
                 Add(code, new Allegiance(code, name));
             }
 
-            public void Add(string code, string legacy, string? baseCode, string name, string? location = null)
+            public void Add(string code, string legacy, string? baseCode, string name, string? location = null, string? shortName = null)
             {
-                Add(code, new Allegiance(code, name, legacy, baseCode, location));
+                Add(code, new Allegiance(code, name, legacy, baseCode, location, shortName));
             }
 
             public AllegianceDictionary Merge(AllegianceDictionary other)
@@ -195,9 +202,20 @@ namespace Maps
                 var parser = new Serialization.TSVParser(reader);
                 foreach (var row in parser.Data)
                 {
+                    // Blank means "use full name"; "NA" means we want nothing..
+                    string shortName = row.dict["ShortName"];
+                    if (string.IsNullOrWhiteSpace(shortName))
+                    {
+                        shortName = row.dict["Name"];
+                    }
+                    else if (shortName == "NA")
+                    {
+                        shortName = "";
+                    }
+
                     dict.Add(
                         row.dict["Code"], row.dict["Legacy"], nullIfEmpty(row.dict["BaseCode"]),
-                        row.dict["Name"], nullIfEmpty(row.dict["Location"]));
+                        row.dict["Name"], nullIfEmpty(row.dict["Location"]), shortName);
                 }
                 return dict;
             }
@@ -270,7 +288,7 @@ namespace Maps
             AllegianceDictionary
             .FromFile(HostingEnvironment.MapPath("~/res/t5ss/allegiance_codes.tab"))
             .Merge(new AllegianceDictionary {
-            // T5Code, LegacyCode, BaseCode, Name
+            // T5Code, LegacyCode, BaseCode, Name, ShortName
 
             // -----------------------
             // Unofficial/Unreviewed
