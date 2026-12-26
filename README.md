@@ -24,6 +24,6 @@ Useful Links
 Dependencies
 ------------
 
-* The site is built using ASP.NET and requires IIS8 and .NET 4.6.1.
+* The site is built using ASP.NET Core on .NET 10. See SETUP.md.
 * PDF rendering is done using PDFsharp http://www.pdfsharp.net/ (MIT License)
 * HTML templating uses Handlebars.js https://handlebarsjs.com/ (MIT License)
