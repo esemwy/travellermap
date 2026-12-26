@@ -14,8 +14,16 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: write
 
     steps:
+      # GitHub disables scheduled workflows after 60 days without repository
+      # activity; remove this step if GitHub drops that limit
+      - name: Keep the schedule enabled
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/docker.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - uses: actions/checkout@v4
 
       - name: Log in to GitHub Container Registry
