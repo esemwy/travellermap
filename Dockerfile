@@ -10,7 +10,8 @@ RUN dotnet publish Maps.csproj -c Release -o /app/publish --no-restore
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# SkiaSharp deps + Microsoft TrueType core fonts (Arial, etc.) via ttf-mscorefonts-installer
+# SkiaSharp deps, Microsoft TrueType core fonts (Arial, etc.) via ttf-mscorefonts-installer,
+# and the substitutes listed in server/graphics/Fonts.cs
 # Base image is Ubuntu 24.04; multiverse (which has the fonts installer) is already enabled
 RUN echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula boolean true" \
         | debconf-set-selections \
@@ -18,6 +19,9 @@ RUN echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula bool
         libfontconfig1 \
         libfreetype6 \
         fontconfig \
+        fonts-crosextra-carlito \
+        fonts-dejavu-core \
+        fonts-open-sans \
         ttf-mscorefonts-installer \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -f
