@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Linq;
-using System.Text;
 using Microsoft.Data.SqlClient;
 
 namespace Maps.Database {
@@ -31,29 +29,15 @@ namespace Maps.Database {
       if (connection is not SqlConnection sqlConn)
         throw new InvalidOperationException("SqlServerDialect requires SqlConnection.");
 
-      foreach (var batch in rows.Chunk(batchSize)) {
-        var sql = new StringBuilder();
-        sql.Append($"INSERT INTO {tableName} ({string.Join(", ", columns)}) VALUES ");
-
-        var allParams = new List<SqlParameter>();
-        var rowParts = new List<string>();
-
-        for (int r = 0; r < batch.Length; r++) {
-          var paramParts = new List<string>();
-          for (int c = 0; c < columns.Length; c++) {
-            string pname = $"@p{r}_{c}";
-            paramParts.Add(pname);
-            allParams.Add(new SqlParameter(pname, batch[r][c] ?? DBNull.Value));
-          }
-          rowParts.Add("(" + string.Join(", ", paramParts) + ")");
-        }
-
-        sql.Append(string.Join(", ", rowParts));
-
-        using var cmd = new SqlCommand(sql.ToString(), sqlConn);
-        cmd.Parameters.AddRange(allParams.ToArray());
-        cmd.ExecuteNonQuery();
+      using var table = new DataTable();
+      using var copy = new SqlBulkCopy(sqlConn) { DestinationTableName = tableName, BatchSize = batchSize, BulkCopyTimeout = 0 };
+      foreach (string column in columns) {
+        table.Columns.Add(column, typeof(object));
+        copy.ColumnMappings.Add(column, column);
       }
+      foreach (var row in rows)
+        table.Rows.Add(row);
+      copy.WriteToServer(table);
     }
   }
 
