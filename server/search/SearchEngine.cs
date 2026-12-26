@@ -271,7 +271,7 @@ namespace Maps.Search {
           "SELECT sector_x, sector_y, hex_x, hex_y, " +
           "((@x - x) * (@x - x) + (@y - y) * (@y - y)) AS distance " +
           "FROM worlds WHERE name = @name AND milieu = @milieu " +
-          "ORDER BY distance ASC LIMIT 1";
+          "ORDER BY distance ASC";
 
       milieu ??= SectorMap.DEFAULT_MILIEU;
       using var connection = DBUtil.MakeConnection();
