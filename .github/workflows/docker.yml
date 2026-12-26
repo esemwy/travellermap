@@ -3,6 +3,7 @@ name: Build and push Docker image
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
   # Weekly rebuild to pick up base-image and OS fixes (Saturday 07:00 UTC)
   schedule:
@@ -24,8 +25,48 @@ jobs:
       - name: Run tests
         run: dotnet test unittests/UnitTests/UnitTests.csproj -c Release
 
+  database:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - provider: mariadb
+            image: mariadb:11
+            port: 3306
+            connection: Server=127.0.0.1;User=root;Password=Test-only-1;Database=test;
+          - provider: sqlserver
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            port: 1433
+            connection: Server=127.0.0.1;User Id=sa;Password=Test-only-1;Database=tempdb;TrustServerCertificate=true;
+    services:
+      database:
+        image: ${{ matrix.image }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        env:
+          MARIADB_ROOT_PASSWORD: Test-only-1
+          MARIADB_DATABASE: test
+          MSSQL_SA_PASSWORD: Test-only-1
+          ACCEPT_EULA: Y
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run search tests
+        run: dotnet test unittests/UnitTests/UnitTests.csproj -c Release --filter TestCategory=Database
+        env:
+          TEST_DATABASE: ${{ matrix.connection }}
+          TEST_DATABASE_PROVIDER: ${{ matrix.provider }}
+
   build:
-    needs: test
+    needs: [test, database]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read

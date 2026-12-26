@@ -230,6 +230,13 @@ The map is available at **http://localhost:18083**.
 dotnet test unittests/UnitTests/UnitTests.csproj
 ```
 
+The search tests are skipped unless they have an empty database to fill. **They replace the search tables.**
+
+```sh
+TEST_DATABASE="Server=localhost;Database=test;User=test;Password=test;" TEST_DATABASE_PROVIDER=mariadb \
+dotnet test unittests/UnitTests/UnitTests.csproj --filter TestCategory=Database
+```
+
 ### Enabling search locally
 
 Set `ConnectionString` and `DatabaseProvider` via environment variables:
