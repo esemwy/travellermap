@@ -2,7 +2,7 @@ The Traveller Map — Setup Guide
 ================================
 
 This guide covers running the Traveller Map server on Linux using Docker
-(recommended) or directly with the .NET 8 SDK.
+(recommended) or directly with the .NET 10 SDK.
 
 ---
 
@@ -212,7 +212,7 @@ services:
 
 ### Prerequisites
 
-- .NET 8 SDK
+- .NET 10 SDK
 - (Optional) MariaDB or SQL Server for search features
 
 ### Build and run

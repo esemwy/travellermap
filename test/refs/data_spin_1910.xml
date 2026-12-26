@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<JumpWorlds xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<JumpWorlds xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <World>
     <Name>Regina</Name>
     <Hex>1910</Hex>
@@ -13,7 +13,7 @@
     <Ex>(D7E+5)</Ex>
     <Cx>[9C6D]</Cx>
     <Nobility>BcCeF</Nobility>
-    <Worlds>8</Worlds>
+    <Worlds>9</Worlds>
     <ResourceUnits>6370</ResourceUnits>
     <Remarks>Ri Pa Ph An Cp (Amindii)2 Varg0 Asla0 Sa Ht</Remarks>
     <LegacyBaseCode>A</LegacyBaseCode>

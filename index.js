@@ -291,15 +291,21 @@ function resizeMap() {
 }
 
 $('#routeBtn').addEventListener('click', event => {
+  event.preventDefault();
   if (selectedWorld) {
     setRouteStart(selectedWorld.name, selectedWorld.hex, selectedSector);
+  }
+
+  showRoute();
+
+  if (selectedWorld) {
     if (!isSmallScreen)
       $('#routeEnd').focus();
   } else {
-    if (!isSmallScreen)
+    if (!isSmallScreen) {
       $('#routeStart').focus();
+    }
   }
-  showRoute();
 });
 
 // Track precise route start/end location to use by default, as
@@ -366,7 +372,6 @@ $('#routeEnd').addEventListener('keydown', event => {
     event.preventDefault();
     event.stopPropagation();
 
-    $('#routePath').innerHTML = '';
     let found = false;
     for (const n of jump_button_ids) {
       if ($('#routeForm').classList.contains(n)) {
@@ -389,7 +394,6 @@ $('#swapRouteBtn').addEventListener('click', event => {
   [$('#routeStart').value, $('#routeEnd').value] =
       [$('#routeEnd').value, $('#routeStart').value];
   [routeStart, routeEnd] = [routeEnd, routeStart];
-  $('#routePath').innerHTML = '';
   for (const n of jump_button_ids) {
     if ($('#routeForm').classList.contains(n))
       $('#' + n).click();
@@ -447,15 +451,16 @@ document.body.addEventListener('keyup', event => {
 // Options Bar
 
 const PANELS = ['legend', 'more'];
-const TABS = ['lab', 'milieu', 'settings', 'share', 'help'];
 
 function showPanel(shown) {
+  // Mutually exclusive, so hide other panels when showing one.
   for (const p of PANELS) {
     document.body.classList[p === shown ? 'add' : 'remove'](`show-${p}`);
   }
 }
 
 function togglePanel(shown) {
+  // Mutually exclusive, so hide other panels when showing one.
   for (const p of PANELS) {
     document.body.classList[p === shown ? 'toggle' : 'remove'](`show-${p}`);
   }
@@ -474,20 +479,29 @@ for (const p of PANELS) {
 }
 
 function showTab(shown) {
-  for (const p of TABS) {
-    document.body.classList[shown === p ? 'add' : 'remove'](`show-${p}`);
-  }
+  $('#moreBox').dataset.tab = shown;
 }
 
-for (const p of TABS) {
-  $('#' + p + 'Btn').addEventListener('click', () => {
-    showTab(p);
+$$('.tab-button').forEach(button => {
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    document.getElementById(button.dataset.owner).dataset.tab = button.dataset.tab;
   });
-}
+});
 
 const STYLES = [
   'poster', 'atlas', 'print', 'candy', 'draft', 'fasa', 'terminal', 'mongoose'
 ];
+const STYLE_TO_MODE = {
+  poster: 'dark',
+  atlas: 'light',
+  print: 'light',
+  candy: 'dark',
+  draft: 'light',
+  fasa: 'light',
+  terminal: 'dark',
+  mongoose: 'light',
+};
 for (const s of STYLES) {
   $('#settingsBtn-' + s).addEventListener('click', () => {
     map.style = s;
@@ -745,6 +759,11 @@ map.onOptionsChanged = Util.debounce(options => {
 }, EVENT_DEBOUNCE_MS);
 
 map.onStyleChanged = Util.debounce(style => {
+  document.documentElement.style.colorScheme = STYLE_TO_MODE[style];
+
+  // Workaround for non-light-dark() usage
+  document.documentElement.style.setProperty('--color-scheme', document.documentElement.style.colorScheme);
+
   for (const s of STYLES) {
     document.body.classList.toggle(`style-${s}`, s === style);
   }
@@ -1010,10 +1029,15 @@ function updateContext(worldX, worldY, options) {
 
   const DATA_REQUEST_DELAY_MS = 100;
   const milieu = map.namedOptions.get('milieu');
+  let forceSheetUpdate = false;
 
   if (!(options.directAction || options.refresh) && lastX === worldX &&
       lastY === worldY && lastMilieu === milieu)
     return;
+
+  if (milieu !== lastMilieu) {
+    forceSheetUpdate = true;
+  }
 
   lastX = worldX;
   lastY = worldY;
@@ -1062,23 +1086,6 @@ function updateContext(worldX, worldY, options) {
     if (data.SectorName) {
       data.SectorWikiURL = makeWikiURL(`${data.SectorName} Sector`);
       data.SectorWikiURLNoScheme = data.SectorWikiURL.replace(/^\w+:\/\//, '');
-      data.BookletURL = Traveller.MapService.makeURL(
-          `/data/${encodeURIComponent(data.SectorName)}/booklet`, {
-            milieu,
-            print: 1,
-          });
-
-      data.PosterURL = Traveller.MapService.makeURL('/api/poster', {
-        sector: data.SectorName,
-        accept: 'application/pdf',
-        style: map.style,
-        options: map.options,
-        milieu
-      });
-      data.DataURL = Traveller.MapService.makeURL(
-          '/api/sec', {sector: data.SectorName, type: 'SecondSurvey', milieu});
-      data.TSVDataURL = Traveller.MapService.makeURL(
-          '/api/sec', {sector: data.SectorName, type: 'TabDelimited', milieu});
     }
 
     if (data.SectorY)
@@ -1123,17 +1130,9 @@ function updateContext(worldX, worldY, options) {
       selectedWorld = map.scale > 16 && 'WorldHex' in data ?
           {name: data.WorldName, hex: data.WorldHex} :
           null;
-    } else if (options.refresh) {
-      // Keep as-is
-    } else {
-      selectedSector = null;
-      selectedWorld = null;
     }
 
-    if (options.directAction) {
-      document.body.classList.toggle('sector-selected', selectedSector);
-      document.body.classList.toggle('world-selected', selectedWorld);
-
+    if (options.directAction || forceSheetUpdate) {
       if (selectedWorld) {
         showWorldData();
       } else if (selectedSector) {
@@ -1155,17 +1154,16 @@ async function showSectorData(data) {
     });
   }
 
-  $('#sds-print-booklet-link').addEventListener('click', event => {
-    event.preventDefault();
-    window.open(data.BookletURL);
-  });
-  $('#sds-print-poster-link').addEventListener('click', event => {
-    event.preventDefault();
-    const w = window.open(data.PosterURL);
-    // @ts-ignore
-    w.onload = () => {
-      w.print();
-    };
+  [
+    ['#sds-print-booklet-link', printSectorBooklet],
+    ['#sds-download-data', downloadSectorData],
+    ['#sds-download-tsv', downloadSectorTSVData],
+    ['#sds-print-poster-link', printSectorPoster],
+  ].forEach(([sel, func]) => {
+    $(sel).addEventListener('click', event => {
+      event.preventDefault();
+      func();
+    });
   });
 
   showSearchPane('sds-visible', data.SectorName);
@@ -1184,8 +1182,12 @@ async function showWorldData() {
     const response = await fetch(Traveller.MapService.makeURL(
         '/api/jumpworlds?',
         {sector: context.sector, hex: context.hex, milieu, jump: 0}));
-    if (!response.ok)
-      throw new Error(response.statusText);
+    if (!response.ok) {
+      // No data - just close the sheet
+      hideCards();
+      selectedWorld = selectedSector = null;
+      return;
+    }
 
     const data = await response.json();
     const world = await prepareWorld(data.Worlds[0]);
@@ -1194,15 +1196,6 @@ async function showWorldData() {
         renderWorldImage(world, $('#wds-world-image')),
         world.map_exists  // Once resolved, `map`/`map_thumb` are set
       ]);
-
-      // Data Sheet
-      world.DataSheetURL = Util.makeURL('print/world', {
-        sector: context.sector,
-        hex: context.hex,
-        milieu,
-        style: map.style,
-        print: true
-      });
 
       // Jump Maps
       world.JumpMapURL = Traveller.MapService.makeURL('/api/jumpmap', {
@@ -1218,11 +1211,13 @@ async function showWorldData() {
 
       $('#wds-data').innerHTML = template('#wds-template')(world);
 
-      // Hook up any generated "expandy" fields
-      for (const elem of $$('.wds-expandy')) {
+      // Hook up any generated "disclosure" fields
+      for (const elem of $$('.disclosure')) {
         elem.addEventListener('click', event => {
-          const c = elem.getAttribute('data-wds-expand');
-          $('#wds-frame').classList.toggle(c);
+          event.preventDefault();
+          const target = document.getElementById(elem.dataset.toggle);
+          target.dataset.open = (target.dataset.open !== 'open') ? 'open' : '';
+          elem.dataset.open = target.dataset.open; // Set on target so marker can react
         });
       }
 
@@ -1245,7 +1240,7 @@ async function showWorldData() {
 
       $('#wds-print-ds-link').addEventListener('click', event => {
         event.preventDefault();
-        window.open(world.DataSheetURL);
+        printWorldDataSheet();
       });
 
       if ($('#wds-map')) {
@@ -1269,6 +1264,60 @@ async function showWorldData() {
   }
 }
 
+// The following rely on global state, not anything from
+// `showSectorData()` or `showWorldData()` because they include style
+// and/or milieu which don't necessarily cause a refresh.
+
+function printWorldDataSheet() {
+  window.open(Util.makeURL('print/world', {
+    sector: selectedSector,
+    hex: selectedWorld.hex,
+    milieu: map.namedOptions.get('milieu'),
+    style: map.style,
+    print: true
+  }));
+}
+
+function printSectorBooklet() {
+  window.open(Util.makeURL('./print/booklet', {
+    sector: selectedSector,
+    milieu: map.namedOptions.get('milieu'),
+    style: map.style === defaults.style ? 'print' : map.style,
+    print: true,
+  }));
+}
+
+function printSectorPoster() {
+  const w = window.open(Traveller.MapService.makeURL('/api/poster', {
+    sector: selectedSector,
+    milieu: map.namedOptions.get('milieu'),
+    accept: 'application/pdf',
+    style: map.style,
+    options: map.options,
+  }));
+
+  // @ts-ignore
+  w.onload = () => {
+    w.print();
+  };
+}
+
+function downloadSectorData() {
+  window.open(Traveller.MapService.makeURL('/api/sec', {
+    sector: selectedSector,
+    milieu: map.namedOptions.get('milieu'),
+    type: 'SecondSurvey',
+  }));
+}
+
+function downloadSectorTSVData() {
+  window.open(Traveller.MapService.makeURL('/api/sec', {
+    sector: selectedSector,
+    milieu: map.namedOptions.get('milieu'),
+    type: 'TabDelimited',
+  }));
+}
+
 $('#wds-world-image').addEventListener('click', event => {
   document.body.classList.toggle('ds-mini');
 });
@@ -1280,7 +1329,7 @@ for (const element of $$('#sds-closebtn,#wds-closebtn,#ds-shade')) {
   });
 }
 
-for (const element of $$('#legend-closebtn,#more-closebtn,#panel-shade')) {
+for (const element of $$('#legendBox .closebtn,#moreBox .closebtn,#panel-shade')) {
   element.addEventListener('click', event => {
     hidePanels();
   });
@@ -1484,7 +1533,7 @@ function reroute() {
 }
 
 async function route(start, end, jump) {
-  $('#routePath').innerHTML = '';
+  $('#routePath').classList.add('updating');
   lastRoute = {start, end, jump};
 
   const options = {
@@ -1497,14 +1546,16 @@ async function route(start, end, jump) {
     wild: $('#route-wild').checked ? 1 : 0,
     im: $('#route-im').checked ? 1 : 0,
     nored: $('#route-nored').checked ? 1 : 0,
-    aok: $('#route-aok').checked ? 1 : 0
+    aok: $('#route-aok').checked ? 1 : 0,
+    print: true,
   };
 
   try {
     const response =
-        await fetch(Traveller.MapService.makeURL('/api/route', options));
-    if (!response.ok)
-      throw new Error(response.statusText);
+          await fetch(Traveller.MapService.makeURL('/api/route', options));
+    if (!response.ok) {
+      throw new Error(response.statusText || await response.text());
+    }
 
     const data = await response.json();
     if (typeof data === 'string')
@@ -1543,6 +1594,7 @@ async function route(start, end, jump) {
       PrintURL: Util.makeURL('./print/route', options)
     };
     $('#routePath').innerHTML = template('#RouteResultsTemplate')(routeData);
+    $('#routePath').classList.remove('updating');
     document.body.classList.add('route-shown');
     resizeMap();
 
@@ -1573,6 +1625,7 @@ async function route(start, end, jump) {
   } catch (reason) {
     $('#routePath').innerHTML =
         template('#RouteErrorTemplate')({Message: reason.message});
+    $('#routePath').classList.remove('updating');
     map.SetRoute(null);
     document.body.classList.add('route-shown');
     resizeMap();
@@ -1585,21 +1638,14 @@ async function route(start, end, jump) {
 //
 //////////////////////////////////////////////////////////////////////
 
-const isCanvasSupported = ('getContext' in $('#scaleIndicator'));
 let animId = 0;
 function updateScaleIndicator() {
-  if (!isCanvasSupported)
-    return;
-
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(() => {
     const scale = map.scale, canvas = $('#scaleIndicator'),
           ctx = canvas.getContext('2d'), w = parseFloat(canvas.width),
           h = parseFloat(canvas.height), style = map.style,
-          color =
-              ['atlas', 'print', 'draft', 'fasa', 'mongoose'].includes(style) ?
-        'black' :
-        'white';
+          color = document.documentElement.style.colorScheme === 'light' ? 'black' : 'white';
 
     ctx.clearRect(0, 0, w, h);
 
@@ -1754,7 +1800,7 @@ if (navigator.userAgent.match(/iPad|iPhone/)) {
 /*
 if (!isIframe) {
   setTimeout(() => {
-    const cookies = Traveller.parseCookies();
+    const cookies = Util.parseCookies();
     const cookies_key = 'tm_accept';
     if (!(cookies.tm_accept || localStorage.getItem(cookies_key))) {
       document.body.classList.add('cookies-not-accepted');

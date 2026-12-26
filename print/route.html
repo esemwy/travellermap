@@ -1,22 +1,31 @@
 <!DOCTYPE html>
 <title>Printable Route - Traveller Map</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/handlebars.js/4.7.8/handlebars.min.js"></script>
+<meta charset="utf-8">
+<link rel="shortcut icon" href="../favicon.svg">
+<link rel="stylesheet" href="print.css?update=2026-11-03T18:48:14">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/handlebars.js/4.7.10/handlebars.min.js"></script>
 <script type="importmap">
 {
   "imports": {
-    "../map.js": "../map.js?update=2026-04-08T17:53:31"
+    "../map.js": "../map.js?update=2026-11-03T18:48:14"
   }
 }
 </script>
 <script type="module">
   import * as Traveller from '../map.js';
-  
+
   const Util = Traveller.Util;
   const $ = Util.$;
   const $$ = Util.$$;
 
-  window.addEventListener('load', async () => {    
+  window.addEventListener('load', async () => {
     const searchParams = new URLSearchParams(document.location.search);
+    const print = searchParams.has('print');
+
+    // Simplify displayed URL
+    const url = new URL(document.location);
+    url.searchParams.delete('print');
+    window.history.replaceState(null, document.title, url);
 
     try {
       const response = await fetch(Traveller.MapService.makeURL('/api/route', {
@@ -73,8 +82,9 @@
 
       await Promise.all($$('#routePath img').map(img => Traveller.fetchImage(img)));
 
-      window.print();
-
+      if (print) {
+        window.print();
+      }
     } catch(reason) {
       alert(reason.message);
     }
@@ -112,24 +122,6 @@
   {{/Route}}
 </script>
 <style>
-@import url(https://fonts.googleapis.com/css?family=Marcellus);
-
-@media only screen and (min-width: 8in) {
-  html { text-align: center; background-color: gray; width: 100%; }
-  body { width: 8in; margin: 0.25in auto; box-shadow: 0 0 30px 5px #202020;}
-}
-@media only print {
-  @page { size: portrait; margin: 0.25in;  }
-  html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
-
-body {
-  padding: 0.25in;
-  font-size: 12px;
-  font-family: Univers, Helvetica, Arial, sans-serif;
-  color: black;
-  background-color: white;
-}
 
 .copyright {
   font-family: Arial;
@@ -139,52 +131,64 @@ body {
   margin-bottom: 10px; text-align: left;
 }
 
+body {
+    font-size: 12px;
+}
+
 h1 {
   font-size: 28px;
+  font-style: normal;
   line-height: 35px;
   padding-bottom: 6px;
-  font-family: Optima, Marcellus, "Times New Roman", serif;
   border-bottom: 4px solid black;
-
+  margin-bottom: revert;
+  
   padding-left: 45px;
   background-image: url(https://travellermap.s3.amazonaws.com/images/ImperialStarburst.svg);
   background-size: 40px 40px;
   background-repeat: no-repeat;
+
+  small { font-size: 18px; }
 }
-h1 small { font-size: 18px; }
 
 h2 {
   font-size: 18px;
   font-family: Univers, Helvetica, Arial, sans-serif;
+  margin-top: revert;
+  margin-bottom: revert;
   margin-left: 30px;
+  border-bottom: none;
 }
 
-#routePath .item {
-  margin-left: 30px;
-  position: relative;
-  padding-left: 30px;
-  background-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxMjgiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxMjgiPjxjaXJjbGUgY3g9IjgiIGN5PSI4IiByPSI4IiBmaWxsPSIjMDQ4MTA0Ii8+PHBhdGggZmlsbD0iIzA0ODEwNCIgZD0iTTUgOGg2djEyOEg1eiIvPjwvc3ZnPg==);
-  background-repeat: no-repeat;
-  background-position: 3px 3px;
-  padding-top: 2px;
-  padding-bottom: 5px;
-  margin-bottom: -5px;
-}
-#routePath .item:last-of-type {
-  background-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2Ij48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iOCIgZmlsbD0iIzA0ODEwNCIvPjwvc3ZnPg==);
-}
-#routePath .item-distance { position: absolute; left: 0px; top: 22px; font-weight: bold; }
-#routePath .item-main { font-size: 16px; font-weight: bold }
-#routePath .item-location { margin-left: 10pt; }
-#routePath .item-title { margin-left: 10pt; }
+#routePath {
+  .item {
+    margin-left: 30px;
+    position: relative;
+    padding-left: 30px;
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxMjgiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxMjgiPjxjaXJjbGUgY3g9IjgiIGN5PSI4IiByPSI4IiBmaWxsPSIjMDQ4MTA0Ii8+PHBhdGggZmlsbD0iIzA0ODEwNCIgZD0iTTUgOGg2djEyOEg1eiIvPjwvc3ZnPg==);
+    background-repeat: no-repeat;
+    background-position: 3px 3px;
+    padding-top: 2px;
+    padding-bottom: 5px;
+    margin-bottom: -5px;
+  }
+  .item:last-of-type {
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2Ij48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iOCIgZmlsbD0iIzA0ODEwNCIvPjwvc3ZnPg==);
+  }
 
-#routePath .item-location span {display: inline-block; }
-#routePath .item-sectorhex { width: 1.75in; }
-#routePath .item-uwp { width: 0.6in; }
-#routePath .item-pbg { width: 0.7in; }
-#routePath .item-zone { width: 0.9in; font-weight: bold; text-transform: uppercase; }
-#routePath .item-zone.zone-A { color: #FFCC00; }
-#routePath .item-zone.zone-R { color: #E32736; }
+  .item-distance { position: absolute; left: 0px; top: 22px; font-weight: bold; }
+  .item-main { font-size: 16px; font-weight: bold }
+  .item-location { margin-left: 10pt; }
+  .item-title { margin-left: 10pt; }
+
+  .item-location span {display: inline-block; }
+  .item-sectorhex { width: 1.75in; }
+  .item-uwp { width: 0.6in; }
+  .item-pbg { width: 0.7in; }
+  .item-zone { width: 0.9in; font-weight: bold; text-transform: uppercase; }
+  .item-zone.zone-A { color: #FFCC00; }
+  .item-zone.zone-R { color: #E32736; }
+}
 
 #footer { margin: 20px auto; width: 5.5in; text-align: justify; font-size: 12px; }
 </style>

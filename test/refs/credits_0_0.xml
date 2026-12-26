@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<Data xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<Data xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Credits>&lt;b&gt;Core&lt;/b&gt; sector was designed by Marc W. Miller and
              appears in &lt;cite&gt;Atlas of the Imperium&lt;/cite&gt; (GDW,
              1984).</Credits>
@@ -24,4 +24,5 @@
   <ProductTitle>The Third Imperium</ProductTitle>
   <ProductAuthor>Chris Griffen</ProductAuthor>
   <ProductRef>https://www.mongoosepublishing.com/products/the-third-imperium-2</ProductRef>
+  <ProductImage>https://travellermap.s3.amazonaws.com/images/covers/the_third_imperium.jpg</ProductImage>
 </Data>

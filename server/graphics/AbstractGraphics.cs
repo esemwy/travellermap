@@ -1,259 +1,241 @@
-﻿#nullable enable
-using PdfSharp.Drawing;
+﻿// AbstractGraphics interface and shared types for the rendering pipeline.
+// System.Drawing value types (Color, PointF, RectangleF, SizeF) are pure structs
+// that work correctly on Linux/net8.0 via System.Drawing.Common.
+// GDI+ *objects* (Bitmap, Graphics, Font, Brush, Pen, GraphicsPath) are NOT used
+// here — those live only in BitmapGraphics.cs (SkiaSharp) and PdfSharpGraphics.cs.
+#nullable enable
+using SkiaSharp;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 
-namespace Maps.Graphics
-{
+namespace Maps.Graphics {
 #pragma warning disable IDE1006 // Naming Styles
-    internal interface AbstractGraphics : IDisposable
+  internal interface AbstractGraphics : IDisposable
 #pragma warning restore IDE1006 // Naming Styles
-    {
-        SmoothingMode SmoothingMode { get; set; }
-        System.Drawing.Graphics? Graphics { get; }
-        bool SupportsWingdings { get; }
+  {
+    SmoothingMode SmoothingMode { get; set; }
+    // Returns the underlying System.Drawing.Graphics for callers that need it;
+    // SkiaSharp-backed implementations return null.
+    System.Drawing.Graphics? Graphics { get; }
+    bool SupportsWingdings { get; }
 
-        void ScaleTransform(float scaleXY);
-        void ScaleTransform(float scaleX, float scaleY);
-        void TranslateTransform(float dx, float dy);
-        void RotateTransform(float angle);
-        void MultiplyTransform(AbstractMatrix m);
+    void ScaleTransform(float scaleXY);
+    void ScaleTransform(float scaleX, float scaleY);
+    void TranslateTransform(float dx, float dy);
+    void RotateTransform(float angle);
+    void MultiplyTransform(AbstractMatrix m);
 
-        void IntersectClip(AbstractPath path);
-        void IntersectClip(RectangleF rect);
+    void IntersectClip(AbstractPath path);
+    void IntersectClip(RectangleF rect);
 
-        void DrawLine(AbstractPen pen, float x1, float y1, float x2, float y2);
-        void DrawLine(AbstractPen pen, PointF pt1, PointF pt2);
-        void DrawLines(AbstractPen pen, PointF[] points);
-        void DrawPath(AbstractPen pen, AbstractPath path);
-        void DrawPath(AbstractBrush brush, AbstractPath path);
-        void DrawCurve(AbstractPen pen, PointF[] points, float tension = 0.5f);
-        void DrawClosedCurve(AbstractPen pen, PointF[] points, float tension = 0.5f);
-        void DrawClosedCurve(AbstractBrush brush, PointF[] points, float tension = 0.5f);
-        void DrawRectangle(AbstractPen pen, float x, float y, float width, float height);
-        void DrawRectangle(AbstractPen pen, RectangleF rect);
-        void DrawRectangle(AbstractBrush brush, float x, float y, float width, float height);
-        void DrawRectangle(AbstractBrush brush, RectangleF rect);
-        void DrawEllipse(AbstractPen pen, float x, float y, float width, float height);
-        void DrawEllipse(AbstractBrush brush, float x, float y, float width, float height);
-        void DrawEllipse(AbstractPen pen, AbstractBrush brush, float x, float y, float width, float height);
-        void DrawArc(AbstractPen pen, float x, float y, float width, float height, float startAngle, float sweepAngle);
+    void DrawLine(AbstractPen pen, float x1, float y1, float x2, float y2);
+    void DrawLine(AbstractPen pen, PointF pt1, PointF pt2);
+    void DrawLines(AbstractPen pen, PointF[] points);
+    void DrawPath(AbstractPen pen, AbstractPath path);
+    void DrawPath(AbstractBrush brush, AbstractPath path);
+    void DrawCurve(AbstractPen pen, PointF[] points, float tension = 0.5f);
+    void DrawClosedCurve(AbstractPen pen, PointF[] points, float tension = 0.5f);
+    void DrawClosedCurve(AbstractBrush brush, PointF[] points, float tension = 0.5f);
+    void DrawRectangle(AbstractPen pen, float x, float y, float width, float height);
+    void DrawRectangle(AbstractPen pen, RectangleF rect);
+    void DrawRectangle(AbstractBrush brush, float x, float y, float width, float height);
+    void DrawRectangle(AbstractBrush brush, RectangleF rect);
+    void DrawEllipse(AbstractPen pen, float x, float y, float width, float height);
+    void DrawEllipse(AbstractBrush brush, float x, float y, float width, float height);
+    void DrawEllipse(AbstractPen pen, AbstractBrush brush, float x, float y, float width, float height);
+    void DrawArc(AbstractPen pen, float x, float y, float width, float height, float startAngle, float sweepAngle);
 
-        void DrawImage(AbstractImage image, float x, float y, float width, float height);
-        void DrawImageAlpha(float alpha, AbstractImage image, RectangleF targetRect);
+    void DrawImage(AbstractImage image, float x, float y, float width, float height);
+    void DrawImageAlpha(float alpha, AbstractImage image, RectangleF targetRect);
 
-        SizeF MeasureString(string text, AbstractFont font);
-        void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment format);
+    SizeF MeasureString(string text, AbstractFont font);
+    void DrawString(string s, AbstractFont font, AbstractBrush brush, float x, float y, StringAlignment format, AbstractPen? pen = null);
 
-        AbstractGraphicsState Save();
-        void Restore(AbstractGraphicsState state);
+    AbstractGraphicsState Save();
+    void Restore(AbstractGraphicsState state);
+  }
+
+  internal abstract class AbstractGraphicsState : IDisposable {
+    private AbstractGraphics? g;
+
+    protected AbstractGraphicsState(AbstractGraphics graphics) { g = graphics; }
+
+    public void Restore() { g!.Restore(this); g = null; }
+
+    public void Dispose() { g?.Restore(this); g = null; }
+  }
+
+  // Stores a 2D affine transform matrix as six floats.
+  // GDI+ layout: (x', y') = (x*M11 + y*M21 + OffsetX, x*M12 + y*M22 + OffsetY)
+  internal struct AbstractMatrix {
+    public float M11, M12, M21, M22, OffsetX, OffsetY;
+
+    public AbstractMatrix(float m11, float m12, float m21, float m22, float dx, float dy) {
+      M11 = m11; M12 = m12; M21 = m21; M22 = m22; OffsetX = dx; OffsetY = dy;
     }
 
-    internal abstract class AbstractGraphicsState : IDisposable
-    {
-
-        private AbstractGraphics? g;
-
-        protected AbstractGraphicsState(AbstractGraphics graphics)
-        {
-            g = graphics;
-        }
-
-        public void Restore()
-        {
-            g!.Restore(this);
-            g = null;
-        }
-
-        #region IDisposable Members
-
-        public void Dispose()
-        {
-            g?.Restore(this);
-            g = null;
-        }
-
-        #endregion
+    public void Invert() {
+      float det = M11 * M22 - M12 * M21;
+      if (det == 0) return;
+      float inv = 1f / det;
+      (M11, M12, M21, M22) = (M22 * inv, -M12 * inv, -M21 * inv, M11 * inv);
+      float tx = -OffsetX, ty = -OffsetY;
+      OffsetX = tx * M11 + ty * M21;
+      OffsetY = tx * M12 + ty * M22;
     }
 
-
-    // This is a concrete class (despite the name) since we want instances without a factory
-    internal struct AbstractMatrix
-    {
-        public XMatrix matrix;
-
-        public AbstractMatrix(float m11, float m12, float m21, float m22, float dx, float dy)
-        {
-            matrix = new XMatrix(m11, m12, m21, m22, dx, dy);
-        }
-
-        public float M11 => (float)matrix.M11;
-        public float M12 => (float)matrix.M12;
-        public float M21 => (float)matrix.M21;
-        public float M22 => (float)matrix.M22;
-        public float OffsetX => (float)matrix.OffsetX;
-        public float OffsetY => (float)matrix.OffsetY;
-
-        public void Invert() { matrix.Invert(); }
-        public void RotatePrepend(float angle) { matrix.RotatePrepend(angle); }
-        public void ScalePrepend(float sx, float sy) { matrix.ScalePrepend(sx, sy); }
-        public void TranslatePrepend(float dx, float dy) { matrix.TranslatePrepend(dx, dy); }
-        public void Prepend(AbstractMatrix m) { matrix.Prepend(m.matrix); }
-
-        public XMatrix XMatrix => matrix;
-        public Matrix Matrix => matrix.ToGdiMatrix();
-
-        public static readonly AbstractMatrix Identity = new AbstractMatrix(1, 0, 0, 1, 0, 0);
+    public void RotatePrepend(float angleDegrees) {
+      float r = (float)(angleDegrees * Math.PI / 180.0);
+      float cos = (float)Math.Cos(r), sin = (float)Math.Sin(r);
+      float m11 = M11, m12 = M12, m21 = M21, m22 = M22;
+      M11 = cos * m11 + sin * m21; M12 = cos * m12 + sin * m22;
+      M21 = -sin * m11 + cos * m21; M22 = -sin * m12 + cos * m22;
     }
 
-
-    // This is a concrete class (despite the name) since we want static instances held by the server which
-    // span different concrete instances.
-    internal class AbstractImage
-    {
-        private string path;
-        private Image? image;
-        private XImage? ximage;
-
-        public string Url { get; }
-
-        private string? dataUrl;
-        public string DataUrl
-        {
-            get
-            {
-                if (dataUrl == null)
-                {
-                    string contentType = Utilities.ContentTypes.TypeForPath(path);
-                    // TODO: Use reader with FileShare.Read
-                    byte[] bytes = File.ReadAllBytes(path);
-                    dataUrl = "data:" + contentType + ";base64," + Convert.ToBase64String(bytes, Base64FormattingOptions.None);
-                }
-                return dataUrl;
-            }
-        }
-
-        public XImage XImage
-        {
-            get
-            {
-                lock (this)
-                {
-                    return ximage ??= XImage.FromGdiPlusImage(Image);
-                }
-            }
-        }
-        public Image Image
-        {
-            get
-            {
-                lock (this)
-                {
-                    if (image == null)
-                    {
-                        // Use a stream since Image.FromFile(path) locks the file on disk.
-                        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                        image = Image.FromStream(stream);
-                    }
-                    return image;
-                }
-            }
-        }
-
-        public AbstractImage(string path, string url)
-        {
-            this.path = path;
-            this.Url = url;
-        }
+    public void ScalePrepend(float sx, float sy) {
+      M11 *= sx; M12 *= sx;
+      M21 *= sy; M22 *= sy;
     }
 
-    internal class AbstractPen
-    {
-        public Color Color { get; set; }
-        public float Width { get; set; }
-        public DashStyle DashStyle { get; set; } = DashStyle.Solid;
-        public float[]? CustomDashPattern { get; set; }
+    public void TranslatePrepend(float dx, float dy) {
+      OffsetX += dx * M11 + dy * M21;
+      OffsetY += dx * M12 + dy * M22;
+    }
 
-        public AbstractPen() { }
-        public AbstractPen(Color color, float width = 1)
-        {
-            Color = color;
-            Width = width;
+    public void Prepend(AbstractMatrix m) {
+      float r11 = m.M11 * M11 + m.M12 * M21;
+      float r12 = m.M11 * M12 + m.M12 * M22;
+      float r21 = m.M21 * M11 + m.M22 * M21;
+      float r22 = m.M21 * M12 + m.M22 * M22;
+      float rdx = m.OffsetX * M11 + m.OffsetY * M21 + OffsetX;
+      float rdy = m.OffsetX * M12 + m.OffsetY * M22 + OffsetY;
+      M11 = r11; M12 = r12; M21 = r21; M22 = r22; OffsetX = rdx; OffsetY = rdy;
+    }
+
+    // Convert to SkiaSharp matrix.
+    // GDI+ row-vector convention maps to SkiaSharp column-vector:
+    //   SKMatrix.ScaleX = M11, SKMatrix.SkewX = M21, SKMatrix.TransX = OffsetX
+    //   SKMatrix.SkewY  = M12, SKMatrix.ScaleY = M22, SKMatrix.TransY = OffsetY
+    public SKMatrix ToSKMatrix() =>
+        new SKMatrix(M11, M21, OffsetX,
+                     M12, M22, OffsetY,
+                     0, 0, 1);
+
+    public static readonly AbstractMatrix Identity = new AbstractMatrix(1, 0, 0, 1, 0, 0);
+  }
+
+  // Image loaded from disk. XImage (PdfSharp) support restored in issue #6.
+  internal class AbstractImage {
+    private readonly string path;
+    private string? dataUrl;
+    private SKImage? image;
+
+    public string Url { get; }
+
+    public string DataUrl {
+      get {
+        if (dataUrl == null) {
+          string contentType = Utilities.ContentTypes.TypeForPath(path);
+          byte[] bytes = File.ReadAllBytes(path);
+          dataUrl = "data:" + contentType + ";base64," + Convert.ToBase64String(bytes, Base64FormattingOptions.None);
         }
+        return dataUrl;
+      }
     }
 
-    internal class AbstractBrush
-    {
-        public Color Color { get; set; }
-        public AbstractBrush() { }
-        public AbstractBrush(Color color)
-        {
-            Color = color;
+    public SKImage SKImage {
+      get {
+        lock (this) {
+          if (image == null) {
+            using var bitmap = SKBitmap.Decode(path);
+            bitmap.SetImmutable();
+            image = SKImage.FromBitmap(bitmap);
+          }
+          return image;
         }
+      }
     }
 
-    internal class AbstractFont
-    {
-        // Returns the families list passed to the constructor.
-        public string Families { get; }
+    public AbstractImage(string path, string url) {
+      this.path = path;
+      Url = url;
+    }
+  }
 
-        // Create a font, using comma-separated fallbacks, e.g. "Calibri,Arial"; for local rendering
-        // each is tried in turn and an internal Font is created. The original string can be used for
-        // remote rendering, e.g. in SVG output.
-        public AbstractFont(string families, float emSize, FontStyle style, GraphicsUnit units)
-        {
-            Families = families;
-            foreach (var family in families.Split(new char[] { ',' }))
-            {
-                Font = new Font(family, emSize, style, units);
-                if (Font.Name == family)
-                    return;
-            }
-            throw new ApplicationException("No matching font family");
-        }
+  internal class AbstractPen {
+    // System.Drawing.Color is a pure value struct — safe on Linux.
+    public Color Color { get; set; }
+    public float Width { get; set; }
+    public DashStyle DashStyle { get; set; } = DashStyle.Solid;
+    public float[]? CustomDashPattern { get; set; }
 
-        // Access to the underlying System.Drawing.Font, and properties.
-        public Font Font { get; set; }
-        public FontStyle Style => Font.Style;
-        public float Size => Font.Size;
-        public bool Italic => Font.Italic;
-        public bool Bold => Font.Bold;
-        public bool Underline => Font.Underline;
-        public bool Strikeout => Font.Strikeout;
-        public FontFamily FontFamily => Font.FontFamily;
+    public AbstractPen() { }
+    public AbstractPen(Color color, float width = 1) { Color = color; Width = width; }
+  }
+
+  internal class AbstractBrush {
+    // System.Drawing.Color is a pure value struct — safe on Linux.
+    public Color Color { get; set; }
+    public AbstractBrush() { }
+    public AbstractBrush(Color color) { Color = color; }
+  }
+
+  // Font description: families (comma-separated fallback list), size, and style flags.
+  // Does NOT hold a System.Drawing.Font object (throws on Linux).
+  // BitmapGraphics creates SKFont on demand; SVGGraphics uses string properties.
+  internal class AbstractFont {
+    public string Families { get; }
+    public float Size { get; }
+
+    // FontStyle is a pure enum value — safe on Linux.
+    public FontStyle Style { get; }
+    public bool Italic => Style.HasFlag(FontStyle.Italic);
+    public bool Bold => Style.HasFlag(FontStyle.Bold);
+    public bool Underline => Style.HasFlag(FontStyle.Underline);
+    public bool Strikeout => Style.HasFlag(FontStyle.Strikeout);
+
+    public AbstractFont(string families, float emSize, FontStyle style, GraphicsUnit units) {
+      Families = families;
+      Size = emSize;
+      Style = style;
     }
 
-    internal enum StringAlignment
-    {
-        Baseline,
-        Centered,
-        TopLeft,
-        TopCenter,
-        TopRight,
-        CenterLeft,
-    };
-
-    internal class AbstractPath
-    {
-        public PointF[] Points { get; set; }
-        public byte[] Types { get; set; }
-
-        public AbstractPath(PointF[] points, byte[] types)
-        {
-            Points = points;
-            Types = types;
-        }
+    // Font metrics via SkiaSharp — replaces GDI+ FontFamily.GetCellAscent/GetLineSpacing.
+    private SKFontMetrics GetMetrics() {
+      using var skFont = new SKFont(Fonts.Typeface(this), Size);
+      skFont.GetFontMetrics(out var metrics);
+      return metrics;
     }
 
-    internal enum DashStyle
-    {
-        Solid,
-        Dot,
-        Dash,
-        DashDot,
-        DashDotDot,
-        Custom,
+    public float GetLineSpacing() {
+      var m = GetMetrics();
+      return -m.Ascent + m.Descent + m.Leading;
     }
+
+    public float GetAscent() {
+      var m = GetMetrics();
+      return -m.Ascent; // Ascent is negative in SkiaSharp
+    }
+  }
+
+  internal enum StringAlignment {
+    Baseline,
+    Centered,
+    TopLeft,
+    TopCenter,
+    TopRight,
+    CenterLeft,
+  }
+
+  internal class AbstractPath {
+    public PointF[] Points { get; set; }
+    public byte[] Types { get; set; }
+
+    public AbstractPath(PointF[] points, byte[] types) { Points = points; Types = types; }
+  }
+
+  internal enum DashStyle { Solid, Dot, Dash, DashDot, DashDotDot, Custom }
+
 }
