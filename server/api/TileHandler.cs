@@ -2,8 +2,8 @@
 using Maps.Graphics;
 using Maps.Rendering;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Drawing;
-using System.Web;
 
 namespace Maps.API {
   internal class TileHandler : ImageHandlerBase {

@@ -1,6 +1,8 @@
 ﻿#nullable enable
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -9,10 +11,7 @@ namespace Maps.Admin {
   /// Summary description for Search.
   /// </summary>
   internal class ErrorsHandler : AdminHandlerBase {
-    protected override void Process(System.Web.HttpContext context, ResourceManager resourceManager) {
-      context.Response.ContentType = ContentTypes.Text.Plain;
-      context.Response.BufferOutput = false;
-
+    protected override void Process(HttpContext context, ResourceManager resourceManager, TextWriter output) {
       string? sectorName = GetStringOption(context, "sector");
       string? type = GetStringOption(context, "type");
       string? milieu = GetStringOption(context, "milieu");
@@ -49,7 +48,7 @@ namespace Maps.Admin {
                           select sector;
 
         foreach (var sector in sectorQuery) {
-          context.Response.Output.WriteLine($"{sector.Names[0].Text} - {sector.Milieu}");
+          output.WriteLine($"{sector.Names[0].Text} - {sector.Milieu}");
 #if DEBUG
           int error_count = 0;
           int warning_count = 0;
@@ -59,11 +58,11 @@ namespace Maps.Admin {
             if (worlds != null) {
               double pop = worlds.Select(w => w.Population).Sum();
               if (pop > 0)
-                context.Response.Output.WriteLine($"{worlds.Count()} world(s) - population: {pop / 1e9:#,###.##} billion");
+                output.WriteLine($"{worlds.Count()} world(s) - population: {pop / 1e9:#,###.##} billion");
               else
-                context.Response.Output.WriteLine($"{worlds.Count()} world(s) - population: N/A");
+                output.WriteLine($"{worlds.Count()} world(s) - population: N/A");
 #if DEBUG
-              worlds.ErrorList!.Report(context.Response.Output, severity, (ErrorLogger.Record record) => {
+              worlds.ErrorList!.Report(output, severity, (ErrorLogger.Record record) => {
                 if (hide_uwp && record.message.StartsWith("UWP:")) return false;
                 if (hide_gov && (record.message.StartsWith("UWP: Gov") || record.message.StartsWith("Gov"))) return false;
                 if (hide_tl && record.message.StartsWith("UWP: TL")) return false;
@@ -85,14 +84,14 @@ namespace Maps.Admin {
               foreach (var world in worlds) {
                 var alleg = world.Allegiance;
                 if (alleg != "" && sector.GetAllegianceFromCode(alleg) == null) {
-                  context.Response.Output.WriteLine($"Undefined allegiance code: {alleg} (on world {world.Name} {world.Hex})");
+                  output.WriteLine($"Undefined allegiance code: {alleg} (on world {world.Name} {world.Hex})");
                 }
               }
             } else {
-              context.Response.Output.WriteLine("0 world(s)");
+              output.WriteLine("0 world(s)");
             }
           } catch (ParseException ex) {
-            context.Response.Output.WriteLine($"Bad data file: {ex.Message}");
+            output.WriteLine($"Bad data file: {ex.Message}");
           }
 
           foreach (IAllegiance item in sector.Borders.AsEnumerable<IAllegiance>()
@@ -101,7 +100,7 @@ namespace Maps.Admin {
             if (string.IsNullOrWhiteSpace(item.Allegiance))
               continue;
             if (sector.GetAllegianceFromCode(item.Allegiance!) == null)
-              context.Response.Output.WriteLine($"Undefined allegiance code: {item.Allegiance} (on {item.GetType().Name})");
+              output.WriteLine($"Undefined allegiance code: {item.Allegiance} (on {item.GetType().Name})");
           }
 
           foreach (var route in sector.Routes) {
@@ -113,11 +112,11 @@ namespace Maps.Admin {
                 Astrometrics.LocationToCoordinates(new Location(startSector, route.Start)),
                 Astrometrics.LocationToCoordinates(new Location(endSector, route.End)));
             if (distance == 0) {
-              context.Response.Output.WriteLine($"Error: Route length {distance}: {route.ToString()}");
+              output.WriteLine($"Error: Route length {distance}: {route.ToString()}");
               ++error_count;
             } else if (distance > 4) {
               if (severity <= ErrorLogger.Severity.Warning)
-                context.Response.Output.WriteLine($"Warning: Route length {distance}: {route.ToString()}");
+                output.WriteLine($"Warning: Route length {distance}: {route.ToString()}");
               ++warning_count;
             }
             /*
@@ -128,7 +127,7 @@ namespace Maps.Admin {
                                     if (w != null)
                                     {
                                         if (w[route.StartPoint.X, route.StartPoint.Y] == null)
-                                            context.Response.Output.WriteLine($"Route start empty hex: {route.ToString()}");
+                                            output.WriteLine($"Route start empty hex: {route.ToString()}");
                                     }
                                 }
                                 {
@@ -136,14 +135,14 @@ namespace Maps.Admin {
                                     if (w != null)
                                     {
                                         if (w[route.EndPoint.X, route.EndPoint.Y] == null)
-                                            context.Response.Output.WriteLine($"Route end empty hex: {route.ToString()}");
+                                            output.WriteLine($"Route end empty hex: {route.ToString()}");
                                     }
                                 }
                                 */
           }
-          context.Response.Output.WriteLine($"{error_count} errors, {warning_count} warnings.");
+          output.WriteLine($"{error_count} errors, {warning_count} warnings.");
 #endif
-          context.Response.Output.WriteLine();
+          output.WriteLine();
         }
       } finally {
         SectorMap.Flush();

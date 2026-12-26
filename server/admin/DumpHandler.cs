@@ -1,20 +1,20 @@
 ﻿#nullable enable
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Maps.Admin {
   /// <summary>
   /// Fetch data about the universe.
   /// </summary>
   internal class DumpHandler : AdminHandlerBase {
-    protected override void Process(System.Web.HttpContext context, ResourceManager resourceManager) {
+    protected override void Process(HttpContext context, ResourceManager resourceManager, TextWriter output) {
       // NOTE: This (re)initializes a static data structure used for 
       // resolving names into sector locations, so needs to be run
       // before any other objects (e.g. Worlds) are loaded.
       SectorMap map = SectorMap.GetInstance();
 
-      context.Response.ContentType = ContentTypes.Text.Plain;
-      context.Response.BufferOutput = false;
 
       foreach (Sector sector in map.Sectors) {
         WorldCollection? worlds = sector.GetWorlds(resourceManager);
@@ -35,12 +35,12 @@ namespace Maps.Admin {
                         world.Allegiance,
                         world.Stellar
                     };
-          WriteCSV(context.Response.Output, list);
+          WriteCSV(output, list);
         }
       }
     }
 
-    private static void WriteCSV(System.IO.TextWriter output, List<string> values) {
+    private static void WriteCSV(TextWriter output, List<string> values) {
       bool first = true;
       foreach (string value in values) {
         if (!first)

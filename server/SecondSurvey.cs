@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Web.Hosting;
 
 namespace Maps {
   internal static class SecondSurvey {
@@ -265,7 +264,7 @@ namespace Maps {
 
     private static ThreadLocal<AllegianceDictionary> s_t5Allegiances = new ThreadLocal<AllegianceDictionary>(() =>
         AllegianceDictionary
-        .FromFile(HostingEnvironment.MapPath("~/res/t5ss/allegiance_codes.tab"))
+        .FromFile(ContentRoot.MapPath("~/res/t5ss/allegiance_codes.tab"))
         .Merge(new AllegianceDictionary {
             // T5Code, LegacyCode, BaseCode, Name, ShortName
 
@@ -358,7 +357,7 @@ namespace Maps {
 
     private static ThreadLocal<SophontDictionary> s_sophontCodes = new ThreadLocal<SophontDictionary>(() =>
         SophontDictionary
-        .FromFile(System.Web.Hosting.HostingEnvironment.MapPath("~/res/t5ss/sophont_codes.tab")));
+        .FromFile(ContentRoot.MapPath("~/res/t5ss/sophont_codes.tab")));
 
     public static string? SophontCodeToName(string code) {
       if (s_sophontCodes.Value.ContainsKey(code))

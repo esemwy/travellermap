@@ -2,9 +2,9 @@
 using Maps.Graphics;
 using Maps.Rendering;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Drawing;
-using System.Web;
 
 namespace Maps.API {
   internal class PosterHandler : ImageHandlerBase {
@@ -123,7 +123,7 @@ namespace Maps.API {
           Sector? sector = null;
           MapOptions modifiedOptions = options & ~MapOptions.SectorGrid;
 
-          if (Context.Request.HttpMethod == "POST") {
+          if (Context.Request.IsPost()) {
             bool lint = GetBoolOption("lint", defaultValue: false);
             Func<ErrorLogger.Record, bool>? filter = null;
             if (lint) {

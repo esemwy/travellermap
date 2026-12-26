@@ -1,9 +1,9 @@
 #nullable enable
 using Maps.Serialization;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -26,10 +26,10 @@ namespace Maps.API {
         Sector sector;
         string? postedMilieu = null;
 
-        if (Context.Request.HttpMethod == "POST") {
-          var type = SectorMetadataFileParser.SniffType(Context.Request.InputStream);
+        if (Context.Request.IsPost()) {
+          var type = SectorMetadataFileParser.SniffType(Context.Request.Body);
           var parser = SectorMetadataFileParser.ForType(type);
-          using (var reader = new System.IO.StreamReader(Context.Request.InputStream, Context.Request.ContentEncoding)) {
+          using (var reader = new System.IO.StreamReader(Context.Request.Body, Context.Request.ContentEncoding())) {
             sector = parser.Parse(reader);
           }
           postedMilieu = sector.DataFile?.Milieu;

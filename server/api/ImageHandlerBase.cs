@@ -3,18 +3,17 @@ using Maps.Graphics;
 using Maps.Rendering;
 using Maps.Serialization;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Mime;
-using System.Web;
+using System.Text;
 
 namespace Maps.API {
   internal abstract class ImageHandlerBase : DataHandlerBase {
@@ -28,12 +27,12 @@ namespace Maps.API {
           AbstractMatrix transform,
           bool transparent = false) {
         ProduceResponse(context, this, title, ctx, tileSize, transform, transparent,
-            (context.Items["RouteData"] as System.Web.Routing.RouteData)!.Values);
+            Defaults(context));
       }
 
       protected void ProduceResponse(HttpContext context, ITypeAccepter accepter, string title, RenderContext ctx, Size tileSize,
           AbstractMatrix transform,
-          bool transparent, IDictionary<string, object> queryDefaults) {
+          bool transparent, IDictionary<string, object?> queryDefaults) {
         // New-style Options
 
         #region URL Parameters
@@ -102,14 +101,14 @@ namespace Maps.API {
 
         // "content-disposition: inline" is not used as Chrome opens that in a tab, then
         // (sometimes?) fails to allow it to be saved due to being served via POST. 
-        string disposition = context.Request.HttpMethod == "POST"
-            && context.Request.UserAgent.Contains("Chrome")
+        string disposition = context.Request.IsPost()
+            && context.Request.Headers.UserAgent.ToString().Contains("Chrome")
             ? "attachment" : "inline";
 
         MemoryStream? ms = null;
         if (dataURI)
           ms = new MemoryStream();
-        Stream outputStream = ms ?? Context.Response.OutputStream;
+        Stream outputStream = ms ?? Context.Response.Body;
 
         if (accepter.Accepts(context, ContentTypes.Image.Svg, ignoreHeaderFallbacks: true)) {
           #region SVG Generation
@@ -120,8 +119,7 @@ namespace Maps.API {
           svg.Serialize(new StreamWriter(stream));
           context.Response.ContentType = ContentTypes.Image.Svg;
           if (!dataURI) {
-            context.Response.AddHeader("content-length", stream.Length.ToString());
-            context.Response.AddHeader("content-disposition", $"{disposition};filename=\"{Util.SanitizeFilename(title)}.svg\"");
+            context.Response.Headers.ContentDisposition = $"{disposition};filename=\"{Util.SanitizeFilename(title)}.svg\"";
           }
           stream.WriteTo(outputStream);
           #endregion
@@ -157,8 +155,7 @@ namespace Maps.API {
           }
           context.Response.ContentType = ContentTypes.Application.Pdf;
           if (!dataURI) {
-            context.Response.AddHeader("content-length", stream.Length.ToString());
-            context.Response.AddHeader("content-disposition", $"{disposition};filename=\"{Util.SanitizeFilename(title)}.pdf\"");
+            context.Response.Headers.ContentDisposition = $"{disposition};filename=\"{Util.SanitizeFilename(title)}.pdf\"";
           }
           stream.WriteTo(outputStream);
           #endregion
@@ -172,7 +169,7 @@ namespace Maps.API {
 
           using var skBitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
           using (var canvas = new SKCanvas(skBitmap)) {
-            canvas.Clear(transparent ? SKColors.Transparent : SKColors.White);
+            canvas.Clear(SKColors.Transparent);
             using var graphics = new BitmapGraphics(canvas);
             graphics.ScaleTransform((float)devicePixelRatio);
             RenderToGraphics(ctx, transform, graphics);
@@ -184,32 +181,8 @@ namespace Maps.API {
         }
 
         if (dataURI) {
-          string contentType = context.Response.ContentType;
-          context.Response.ContentType = ContentTypes.Text.Plain;
-          ms!.Seek(0, SeekOrigin.Begin);
-
-          context.Response.Output.Write("data:");
-          context.Response.Output.Write(contentType);
-          context.Response.Output.Write(";base64,");
-          context.Response.Output.Flush();
-
-          System.Security.Cryptography.ICryptoTransform encoder = new System.Security.Cryptography.ToBase64Transform();
-          using System.Security.Cryptography.CryptoStream cs = new System.Security.Cryptography.CryptoStream(context.Response.OutputStream, encoder, System.Security.Cryptography.CryptoStreamMode.Write);
-          ms!.WriteTo(cs);
-          cs.FlushFinalBlock();
-        }
-
-        context.Response.Flush();
-        context.Response.Close();
-        return;
-      }
-
-      private static Bitmap? TryConstructBitmap(int width, int height, PixelFormat pixelFormat) {
-        try {
-          return new Bitmap(width, height, pixelFormat);
-        } catch (ArgumentException) {
-          // See http://stackoverflow.com/questions/1949045/net-bitmap-class-constructor-int-int-and-int-int-pixelformat-throws-argu
-          return null;
+          string uri = $"data:{context.Response.ContentType};base64,{Convert.ToBase64String(ms!.GetBuffer(), 0, (int)ms.Length)}";
+          context.Response.WriteText(ContentTypes.Text.Plain, uri, Encoding.UTF8);
         }
       }
 
@@ -273,38 +246,34 @@ namespace Maps.API {
         encoded.SaveTo(outputStream);
 
         if (title != null && extension != null)
-          response.AddHeader("content-disposition",
-              $"{disposition};filename=\"{Util.SanitizeFilename(title)}.{extension}\"");
+          response.Headers.ContentDisposition = $"{disposition};filename=\"{Util.SanitizeFilename(title)}.{extension}\"";
       }
 
       protected static Sector? GetPostedSector(HttpRequest request, ErrorLogger errors) {
         Sector? sector;
 
-        if (request.Files["file"] != null && request.Files["file"].ContentLength > 0) {
-          HttpPostedFile hpf = request.Files["file"];
-          sector = new Sector(hpf.InputStream, hpf.ContentType, errors);
-        } else if (!string.IsNullOrEmpty(request.Form["data"])) {
-          string data = request.Form["data"];
-          sector = new Sector(data.ToStream(), ContentTypes.Text.Plain, errors);
-        } else if (new ContentType(request.ContentType).MediaType == ContentTypes.Text.Plain) {
-          sector = new Sector(request.InputStream, ContentTypes.Text.Plain, errors);
+        IFormCollection form = request.HasFormContentType ? request.Form : FormCollection.Empty;
+
+        if (form.Files["file"] is IFormFile { Length: > 0 } file) {
+          using Stream stream = file.OpenReadStream();
+          sector = new Sector(stream, file.ContentType, errors);
+        } else if (!string.IsNullOrEmpty(form["data"])) {
+          sector = new Sector(form["data"].ToString().ToStream(), ContentTypes.Text.Plain, errors);
+        } else if (request.MediaType() == ContentTypes.Text.Plain) {
+          sector = new Sector(request.Body, ContentTypes.Text.Plain, errors);
         } else {
           return null;
         }
 
-        if (request.Files["metadata"] != null && request.Files["metadata"].ContentLength > 0) {
-          HttpPostedFile hpf = request.Files["metadata"];
-
-          string type = SectorMetadataFileParser.SniffType(hpf.InputStream);
-          Sector meta = SectorMetadataFileParser.ForType(type).Parse(hpf.InputStream);
-          sector.Merge(meta);
-        } else if (!string.IsNullOrEmpty(request.Form["metadata"])) {
-          string metadata = request.Form["metadata"];
+        if (form.Files["metadata"] is IFormFile { Length: > 0 } metadataFile) {
+          using Stream stream = metadataFile.OpenReadStream();
+          string type = SectorMetadataFileParser.SniffType(stream);
+          sector.Merge(SectorMetadataFileParser.ForType(type).Parse(stream));
+        } else if (!string.IsNullOrEmpty(form["metadata"])) {
+          string metadata = form["metadata"].ToString();
           string type = SectorMetadataFileParser.SniffType(metadata.ToStream());
-          var parser = SectorMetadataFileParser.ForType(type);
           using var reader = new StringReader(metadata);
-          Sector meta = parser.Parse(reader);
-          sector.Merge(meta);
+          sector.Merge(SectorMetadataFileParser.ForType(type).Parse(reader));
         }
 
         return sector;

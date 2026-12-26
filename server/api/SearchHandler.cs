@@ -3,11 +3,11 @@ using Json;
 using Maps.API.Results;
 using Maps.Search;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -23,7 +23,7 @@ namespace Maps.API {
       private static readonly Regex UWP_REGEXP = new Regex(@"^\w{7}-\w$", RegexOptions.Compiled);
 
       public override void Process(ResourceManager resourceManager) {
-        string query = Context.Request.QueryString["q"];
+        string? query = Context.Request.Query["q"];
         if (query == null)
           return;
 
@@ -31,7 +31,7 @@ namespace Maps.API {
         var match = SPECIAL_REGEXP.Match(query);
         if (match != null) {
           string path = $"~/res/search/{match.Groups[1].Value.Replace(" ", String.Empty)}.json";
-          if (CheckFile(path) && ((Context.Request.QueryString["jsonp"] != null) || Accepts(Context, JsonConstants.MediaType))) {
+          if (CheckFile(path) && ((Context.Request.Query.ContainsKey("jsonp")) || Accepts(Context, JsonConstants.MediaType))) {
             SendFile(JsonConstants.MediaType, path);
             return;
           }

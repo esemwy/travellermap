@@ -2,10 +2,10 @@
 using Maps.Graphics;
 using Maps.Rendering;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Web;
 
 namespace Maps.API {
   internal class JumpMapHandler : ImageHandlerBase {
@@ -24,7 +24,7 @@ namespace Maps.API {
         //
         Selector selector;
         Location loc;
-        if (Context.Request.HttpMethod == "POST") {
+        if (Context.Request.IsPost()) {
           Sector sector;
           bool lint = GetBoolOption("lint", defaultValue: false);
           Func<ErrorLogger.Record, bool>? filter = null;

@@ -36,7 +36,7 @@ namespace Json {
     public bool SerializeCollectionsAsArrays { get; set; }
 
     public void Serialize(Stream stream, object item) {
-      using var sw = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+      using var sw = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: true);
       Serialize(sw, item);
       sw.Flush();
     }

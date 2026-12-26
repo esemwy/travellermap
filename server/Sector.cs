@@ -368,7 +368,7 @@ namespace Maps {
 
     private static ThreadLocal<SectorStylesheet> s_defaultStyleSheet = new ThreadLocal<SectorStylesheet>(() =>
         SectorStylesheet.Parse(
-            Util.SharedFileReader(System.Web.Hosting.HostingEnvironment.MapPath("~/res/styles/otu.css"))));
+            Util.SharedFileReader(ContentRoot.MapPath("~/res/styles/otu.css"))));
 
     internal SectorStylesheet? Stylesheet { get; set; }
 

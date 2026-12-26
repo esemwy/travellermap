@@ -1,11 +1,11 @@
 ﻿#nullable enable
 using Maps.Search;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
 
 namespace Maps.API {
   internal class RouteHandler : DataHandlerBase {
@@ -71,7 +71,7 @@ namespace Maps.API {
       }
 
       private World? ResolveLocation(HttpContext context, string field, ResourceManager manager, SectorMap.Milieu map) {
-        string query = context.Request.QueryString[field];
+        string? query = context.Request.Query[field];
         if (string.IsNullOrWhiteSpace(query))
           throw new HttpError(400, "Bad Request", $"Missing {field} location");
 

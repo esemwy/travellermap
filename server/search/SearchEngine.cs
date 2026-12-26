@@ -8,6 +8,10 @@ using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Maps.Search {
+  internal class DatabaseNotConfiguredException : InvalidOperationException {
+    public DatabaseNotConfiguredException() : base("Database not configured. Set ConnectionString in configuration.") { }
+  }
+
   // Holds the configured database connection factory.
   // Set once at application startup from Program.cs.
   internal static class DBUtil {
@@ -15,13 +19,12 @@ namespace Maps.Search {
 
     public static IDbConnection MakeConnection() {
       if (Factory == null)
-        throw new InvalidOperationException(
-            "Database not configured. Set DBUtil.Factory in Program.cs.");
+        throw new DatabaseNotConfiguredException();
       return Factory.CreateConnection();
     }
 
     public static ISqlDialect Dialect =>
-        Factory?.Dialect ?? throw new InvalidOperationException("Database not configured.");
+        Factory?.Dialect ?? throw new DatabaseNotConfiguredException();
   }
 
   internal static class SearchEngine {

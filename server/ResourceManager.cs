@@ -4,8 +4,6 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Threading;
-using System.Web;
-using System.Web.Hosting;
 using System.Xml.Serialization;
 
 namespace Maps {
@@ -38,7 +36,7 @@ namespace Maps {
     }
 
     public static T GetXmlFileObject<T>(string name) {
-      using var stream = new FileStream(HostingEnvironment.MapPath(name), FileMode.Open, FileAccess.Read, FileShare.Read);
+      using var stream = new FileStream(ContentRoot.MapPath(name), FileMode.Open, FileAccess.Read, FileShare.Read);
       try {
         object o = new XmlSerializer(typeof(T)).Deserialize(stream);
         if (o.GetType() != typeof(T))
@@ -63,7 +61,7 @@ namespace Maps {
     }
 
     private static T GetDeserializableFileObject<T>(string name, string mediaType) {
-      using (var stream = new FileStream(HostingEnvironment.MapPath(name), FileMode.Open, FileAccess.Read, FileShare.Read)) {
+      using (var stream = new FileStream(ContentRoot.MapPath(name), FileMode.Open, FileAccess.Read, FileShare.Read)) {
         ConstructorInfo constructorInfoObj = (typeof(T)).GetConstructor(
             BindingFlags.Instance | BindingFlags.Public, null,
             CallingConventions.HasThis, new Type[0], null) ??

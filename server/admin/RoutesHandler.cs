@@ -1,7 +1,9 @@
 ﻿#nullable enable
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -11,7 +13,7 @@ namespace Maps.Admin {
   /// <summary>
   /// Summary description for Search.
   /// </summary>
-  internal class RoutesHandler : AdminHandler {
+  internal class RoutesHandler : AdminHandlerBase {
     private class RouteTally {
       public int count = 0;
       public int distance = 0;
@@ -20,10 +22,7 @@ namespace Maps.Admin {
       public string allegiance;
       public string type;
     }
-    protected override void Process(System.Web.HttpContext context, ResourceManager resourceManager) {
-      context.Response.ContentType = ContentTypes.Text.Plain;
-      context.Response.StatusCode = 200;
-
+    protected override void Process(HttpContext context, ResourceManager resourceManager, TextWriter output) {
       string? type = GetStringOption(context, "type");
       string? allegiance = GetStringOption(context, "regex");
       string? milieu = GetStringOption(context, "milieu");
@@ -69,9 +68,9 @@ namespace Maps.Admin {
           }
         }
 
-        context.Response.Output.WriteLine("Allegiance\tType\tCount\tDistance");
+        output.WriteLine("Allegiance\tType\tCount\tDistance");
         foreach (var item in results.OrderBy(i => i.Key.allegiance).ThenBy(i => i.Key.type)) {
-          context.Response.Output.WriteLine($"{item.Key.allegiance}\t{item.Key.type}\t{item.Value.count}\t{item.Value.distance}");
+          output.WriteLine($"{item.Key.allegiance}\t{item.Key.type}\t{item.Value.count}\t{item.Value.distance}");
         }
       } finally {
         SectorMap.Flush();

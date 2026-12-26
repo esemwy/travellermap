@@ -20,13 +20,6 @@
     <Compile Remove="unittests/**" />
     <Content Remove="unittests/**" />
     <None Remove="unittests/**" />
-    <!-- Global.asax: replaced by Program.cs in issue #3 -->
-    <Compile Remove="Global.asax.cs" />
-    <!-- AbstractGraphics.cs uses PdfSharp 1.5 GDI-only APIs (ToGdiMatrix, FromGdiPlusImage);
-         replaced by AbstractGraphicsShim.cs until SkiaSharp port in issue #5 -->
-    <Compile Remove="server/graphics/AbstractGraphics.cs" />
-    <!-- BitmapGraphics.cs: SkiaSharp implementation added in issue #5 -->
-    <!-- PdfSharpGraphics.cs: PdfSharp 6.x implementation added in issue #6 -->
   </ItemGroup>
 
   <ItemGroup>

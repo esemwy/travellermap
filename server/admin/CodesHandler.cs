@@ -1,7 +1,9 @@
 ﻿#nullable enable
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -10,7 +12,7 @@ namespace Maps.Admin {
   /// <summary>
   /// Summary description for Search.
   /// </summary>
-  internal class CodesHandler : AdminHandler {
+  internal class CodesHandler : AdminHandlerBase {
     static readonly IReadOnlyList<string> s_legacySophontCodes = new List<string> {
       "A", // Aslan
       "C", // Chirper
@@ -85,10 +87,7 @@ namespace Maps.Admin {
             { @"^{.*}$", "(comment)" }
     });
 
-    protected override void Process(System.Web.HttpContext context, ResourceManager resourceManager) {
-      context.Response.ContentType = ContentTypes.Text.Plain;
-      context.Response.StatusCode = 200;
-
+    protected override void Process(HttpContext context, ResourceManager resourceManager, TextWriter output) {
       string? sectorName = GetStringOption(context, "sector");
       string? type = GetStringOption(context, "type");
       string? regex = GetStringOption(context, "regex");
@@ -132,10 +131,10 @@ namespace Maps.Admin {
         }
 
         foreach (var code in codes.Keys.OrderBy(s => s)) {
-          context.Response.Output.Write(code + " - ");
+          output.Write(code + " - ");
           foreach (var sector in codes[code].OrderBy(s => s))
-            context.Response.Output.Write(sector + " ");
-          context.Response.Output.WriteLine("");
+            output.Write(sector + " ");
+          output.WriteLine("");
         }
 
       } finally {

@@ -1,10 +1,10 @@
 ﻿#nullable enable
 using Maps.Serialization;
 using Maps.Utilities;
+using Microsoft.AspNetCore.Http;
 using System.IO;
 using System.Net.Mime;
 using System.Text;
-using System.Web;
 
 namespace Maps.API {
   internal class SECHandler : DataHandlerBase {
@@ -26,7 +26,7 @@ namespace Maps.API {
           includeHeader = GetBoolOption("header", defaultValue: true),
           includeRoutes = GetBoolOption("routes", defaultValue: false)
         };
-        if (Context.Request.HttpMethod == "POST") {
+        if (Context.Request.IsPost()) {
           bool lint = GetBoolOption("lint", defaultValue: false);
           ErrorLogger? errors = null;
           if (lint) {
@@ -43,7 +43,7 @@ namespace Maps.API {
           }
 
           try {
-            sector = new Sector(Context.Request.InputStream, new ContentType(Context.Request.ContentType).MediaType, errors);
+            sector = new Sector(Context.Request.Body, Context.Request.MediaType()!, errors);
           } catch (ParseException ex) {
             if (!lint)
               throw;

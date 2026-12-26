@@ -145,7 +145,7 @@ namespace Maps {
       if (s_instance == null) {
         List<SectorMetafileEntry> files = new List<SectorMetafileEntry>();
 
-        using var reader = Util.SharedFileReader(System.Web.Hosting.HostingEnvironment.MapPath(@"~/res/Sectors/milieu.tab"));
+        using var reader = Util.SharedFileReader(ContentRoot.MapPath(@"~/res/Sectors/milieu.tab"));
         var parser = new Serialization.TSVParser(reader);
         foreach (var row in parser.Data) {
           var path = row.dict["Path"];
