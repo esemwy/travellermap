@@ -82,15 +82,17 @@ namespace Maps.Graphics {
     private readonly Dictionary<string, XFont> _fontCache = new();
 
     private XFont GetXFont(AbstractFont font, string text) {
-      string family = Fonts.Typeface(font, text).FamilyName;
-      string key = $"{family}|{font.Size}|{font.Style}";
+      var typeface = Fonts.Typeface(font, text);
+      string key = $"{typeface.FamilyName}|{typeface.IsBold}|{typeface.IsItalic}|{font.Size}";
       if (_fontCache.TryGetValue(key, out var cached)) return cached;
 
-      XFontStyleEx xstyle = (font.Bold && font.Italic) ? XFontStyleEx.BoldItalic
-                          : font.Bold ? XFontStyleEx.Bold
-                          : font.Italic ? XFontStyleEx.Italic
-                                                       : XFontStyleEx.Regular;
-      var xfont = new XFont(family, font.Size, xstyle);
+      XFontStyleEx style = (typeface.IsBold, typeface.IsItalic) switch {
+        (true, true) => XFontStyleEx.BoldItalic,
+        (true, false) => XFontStyleEx.Bold,
+        (false, true) => XFontStyleEx.Italic,
+        _ => XFontStyleEx.Regular,
+      };
+      var xfont = new XFont(typeface.FamilyName, font.Size, style);
       _fontCache[key] = xfont;
       return xfont;
     }
