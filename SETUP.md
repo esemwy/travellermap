@@ -45,7 +45,7 @@ Map tiles render immediately. Search is disabled until a database is connected.
 Once the container is running, populate the search index:
 
 ```sh
-curl http://<host>:<port>/admin/reindex
+curl "http://<host>:<port>/admin/reindex?key=<adminkey>"
 ```
 
 This is required after every fresh database — it may take a minute. Verify
@@ -55,7 +55,8 @@ with:
 curl "http://<host>:<port>/api/search?q=Regina"
 ```
 
-If `AdminKey` is set, append `?key=<adminkey>` to admin requests.
+Every admin request needs `?key=<adminkey>`. Until `AdminKey` is set, all of them
+return HTTP 403.
 
 ---
 
@@ -141,7 +142,7 @@ services:
     environment:
       ConnectionString: "Server=<host>;Database=travellermap;User=<user>;Password=<pass>;"
       DatabaseProvider: mariadb
-      AdminKey: ""     # or set a secret key
+      AdminKey: "<adminkey>"
 ```
 
 Or use a `.env` file (see below) and reference it:
@@ -187,7 +188,7 @@ services:
 |--------------------|-----------------|----------------------------------------------------------|
 | `ConnectionString` | *(empty)*       | ADO.NET connection string for the search database        |
 | `DatabaseProvider` | `mariadb`       | `mariadb` or `sqlserver`                                 |
-| `AdminKey`         | *(empty)*       | Secret required for `/admin/*` endpoints; empty = open   |
+| `AdminKey`         | *(empty)*       | Secret required for `/admin/*`; empty = admin disabled   |
 | `ASPNETCORE_URLS`  | `http://+:8080` | Kestrel listen address (set in the image)                |
 
 ---
@@ -236,6 +237,7 @@ Set `ConnectionString` and `DatabaseProvider` via environment variables:
 ```sh
 ConnectionString="Server=localhost;Database=travellermap;User=travellermap;Password=travellermap;" \
 DatabaseProvider=mariadb \
+AdminKey=dev \
 ASPNETCORE_URLS=http://+:18083 \
 dotnet run
 ```
@@ -243,7 +245,7 @@ dotnet run
 Then trigger reindex:
 
 ```sh
-curl http://localhost:18083/admin/reindex
+curl "http://localhost:18083/admin/reindex?key=dev"
 ```
 
 ---

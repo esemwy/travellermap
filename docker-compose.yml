@@ -25,7 +25,7 @@ services:
     environment:
       ConnectionString: "Server=db;Database=travellermap;User=travellermap;Password=travellermap;"
       DatabaseProvider: mariadb
-      # AdminKey: set via .env file or -e flag — never bake into image
+      AdminKey: ${AdminKey:-}
     depends_on:
       db:
         condition: service_healthy

@@ -1,10 +1,10 @@
 // ASP.NET Core host for Traveller Map.
 // Replaces Global.asax.cs and IIS/Web.config hosting.
 using Maps.Database;
+using Maps.HTTP;
 using Maps.Search;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -43,57 +43,8 @@ if (!string.IsNullOrEmpty(connectionString))
 
 app.UseCors();
 
-// Static files: serve from the project root (index.html, index.js, etc.),
-// with custom MIME types for Traveller data formats.
-var provider = new FileExtensionContentTypeProvider();
-provider.Mappings[".sec"]   = "text/plain";
-provider.Mappings[".msec"]  = "text/plain";
-provider.Mappings[".tab"]   = "text/plain";
-provider.Mappings[".t5col"] = "text/plain";
-provider.Mappings[".t5tab"] = "text/plain";
-
-// Serve frontend files from the project root (content root), not the default wwwroot/.
-// Use GetCurrentDirectory() since ContentRootPath may not match during dotnet run.
-var webRootPath = System.IO.Path.GetFullPath(System.IO.Directory.GetCurrentDirectory());
-var contentRoot = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRootPath);
-
-// Rewrite extensionless paths to .html if the file exists (e.g. /doc/about → /doc/about.html).
-app.Use(async (context, next) =>
-{
-    string path = context.Request.Path.Value ?? "";
-    if (!System.IO.Path.HasExtension(path) && !path.EndsWith("/") && path.Length > 1)
-    {
-        string candidate = System.IO.Path.Combine(webRootPath,
-            path.TrimStart('/').Replace('/', System.IO.Path.DirectorySeparatorChar) + ".html");
-        if (System.IO.File.Exists(candidate))
-            context.Request.Path = path + ".html";
-    }
-    await next(context);
-});
-
-app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = contentRoot });
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = contentRoot,
-    ContentTypeProvider = provider,
-});
-
-// AdminKey middleware: protect /admin/* routes.
-string adminKey = app.Configuration["AdminKey"] ?? "";
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/admin", System.StringComparison.OrdinalIgnoreCase))
-    {
-        string? requestKey = context.Request.Query["key"].ToString();
-        if (!string.IsNullOrEmpty(adminKey) && requestKey != adminKey)
-        {
-            context.Response.StatusCode = 403;
-            await context.Response.WriteAsync("Forbidden");
-            return;
-        }
-    }
-    await next(context);
-});
+app.UseFrontendFiles(System.Web.Hosting.HostingEnvironment.ApplicationPhysicalPath!);
+app.UseAdminKey(app.Configuration["AdminKey"]);
 
 // ── Navigation redirects ────────────────────────────────────────────────────
 
